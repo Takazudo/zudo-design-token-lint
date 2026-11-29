@@ -80,12 +80,12 @@ echo "Checking feature template files..."
 #   llms-txt        -> llmsTxt        (LLM-friendly text output)
 #   doc-history     -> docHistory     (git-based doc history)
 #   body-foot-util  -> bodyFootUtil   (github.ts for footer links)
-#   claude-resources -> claudeResources (Claude CLAUDE.md + skills integration)
+#   claude-code-docs -> claudeCodeDocs (docSources claude-code preset)
 #   image-enlarge   -> imageEnlarge   (image enlarge on click)
 #   sidebar-toggle  -> sidebarToggle  (collapsible sidebar toggle)
 #   doc-tags        -> docTags        (tags pages; enabled: docTags: false in settings)
 #   tag-governance  -> tagGovernance  (tags-audit / tags-suggest scripts)
-for feature in i18n llmsTxt docHistory bodyFootUtil claudeResources imageEnlarge sidebarToggle docTags tagGovernance; do
+for feature in i18n llmsTxt docHistory bodyFootUtil claudeCodeDocs imageEnlarge sidebarToggle docTags tagGovernance; do
   feature_dir="$FEATURES_DIR/$feature"
   files_dir="$feature_dir/files"
   if [[ ! -d "$files_dir" ]]; then
