@@ -67,8 +67,8 @@ export default defineConfig(
     // different content under a version label, which is worse than a 404.
     //
     // A snapshot copies only git-TRACKED content. src/content/docs/claude* is
-    // gitignored build output that the claude-resources plugin regenerates into
-    // the DEFAULT docsDir on every build, and that plugin is version-unaware —
+    // gitignored build output that docSources regenerates into the DEFAULT
+    // docsDir on every build, and that generator is version-unaware —
     // copying it in would commit build output and freeze a stale mirror of the
     // repo's .claude/. So snapshots carry no Claude section; headerNav marks
     // Claude `versioned: false`, and version switchers disable its unavailable
@@ -106,24 +106,13 @@ export default defineConfig(
       },
     ],
     // Hybrid repo: this doc-app lives in `doc/` (cwd at build), while zdtl's
-    // Claude resources live at the REPO ROOT, one level up. projectRoot "."
-    // anchors claudeDir/docsDir resolution at the doc-app root (cwd = doc/);
-    // omitting it lets the plugin substitute its own ctx.projectRoot, which
-    // mis-resolves claudeDir and silently drops the skills (0 skill pages).
-    // scanRoot ".." is the repo root, for CLAUDE.md discovery only. Do NOT
-    // set projectRoot: ".." — that pushes claudeDir AND the docs output up
-    // out of doc/ (into the repo-root linter src/).
-    claudeResources: {
-      claudeDir: '../.claude',
-      projectRoot: '.',
-      scanRoot: '..',
-    },
-    defaultLocaleOnlyPrefixes: [
-      '/docs/claude-md/',
-      '/docs/claude-skills/',
-      '/docs/claude-agents/',
-      '/docs/claude-commands/',
-    ],
+    // Claude resources live at the REPO ROOT, one level up. docSources paths
+    // resolve from the doc-app root, so `root` points one level up at the
+    // repo-root `.claude/`, and `scanRoot` ".." makes CLAUDE.md discovery
+    // cover the whole repo (root CLAUDE.md, doc/CLAUDE.md, ...). Output lands
+    // under /docs/claude/ (instructions/, skills/, ...).
+    docSources: [{ id: 'claude', preset: 'claude-code', root: '../.claude', scanRoot: '..' }],
+    defaultLocaleOnlyPrefixes: ['/docs/claude/'],
     footer: {
       links: [],
       copyright: `Copyright © ${new Date().getFullYear()} takazudo. Built with zudo-doc.`,

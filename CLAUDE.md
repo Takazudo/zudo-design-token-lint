@@ -42,7 +42,7 @@ zudo-design-token-lint/
 │   ├── pages/                    # Host-app routing layer (zfb entry points)
 │   ├── scripts/                  # check-* / b4push / setup-doc-skill helper scripts
 │   ├── public/                   # Static assets copied to dist
-│   ├── zfb.config.ts             # zfb build config (theme, features, adapter, claudeResources)
+│   ├── zfb.config.ts             # zfb build config (theme, features, adapter, docSources)
 │   ├── wrangler.toml             # Cloudflare Workers deploy config
 │   ├── setup-preset.json         # zfb preset metadata
 │   ├── tsconfig.json             # Doc site TS config
@@ -54,7 +54,7 @@ zudo-design-token-lint/
 
 - `pnpm-workspace.yaml` (root only) holds `allowBuilds` (esbuild, sharp, workerd) and `minimumReleaseAgeExclude` entries needed by zfb.
 - `.npmrc` at the workspace root controls install-affecting settings for the whole workspace.
-- `claudeResources` in `doc/zfb.config.ts`'s `zudoDoc({...})` call points to `../.claude` — the repo root `.claude/` directory, one level above `doc/`.
+- `docSources` in `doc/zfb.config.ts`'s `zudoDoc({...})` call uses the `claude-code` preset with `root: '../.claude'` — the repo root `.claude/` directory, one level above `doc/` — and `scanRoot: '..'` for CLAUDE.md discovery. Output lives under `/docs/claude/`.
 
 ## Commands (Root — Lint Package)
 

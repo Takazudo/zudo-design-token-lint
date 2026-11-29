@@ -22,36 +22,48 @@
 // docHistory note: same as the default-locale stub — when docHistory is
 // selected, the generator patches this file too.
 
+import type { PageContext, PathsContext, StaticPropsContext } from "@takazudo/zfb/content";
 import type { JSX } from "@takazudo/zfb/zudo-react/jsx-runtime";
 import { routeContext } from "virtual:zudo-doc-route-context";
 import {
-  createRouteContext,
+  getDocPageStaticProps,
   type RouteContextPayload,
 } from "@takazudo/zudo-doc/route-context";
-import { createChrome } from "@takazudo/zudo-doc/chrome";
+import { createChromeLoader } from "@takazudo/zudo-doc/chrome";
 import { DocHistoryBoundary as DocHistory } from "@takazudo/zudo-doc/doc-history-area";
 import { defineChromeBindings } from "@takazudo/zudo-doc/chrome-bindings";
+import type { DocPageBaseProps, DocRouteProps } from "@takazudo/zudo-doc/doc-page-props";
 // STATIC import — same island-reachability reason as the default-locale stub
 // (see pages/docs/[[...slug]].tsx). /ja/docs/playground embeds the same
 // `<Playground>` island, so this route needs the scanner-visible chain too.
 import { chromeBindings } from "../../../src/chrome-bindings";
 
-const ctx = routeContext as unknown as RouteContextPayload;
-const routeCtx = createRouteContext(ctx);
-const { renderDocPage } = createChrome(routeCtx, {
+const payload = routeContext as unknown as RouteContextPayload;
+const { settings } = payload;
+const loadPage = createChromeLoader(payload, {
   ...chromeBindings,
   ...defineChromeBindings({ DocHistory }),
 });
 
 export const frontmatter = { title: "Docs" };
 
-export function paths(): Array<{
-  params: { locale: string; slug: string[] };
-  props: unknown;
-}> {
+interface LocaleDocPageExtra {
+  contentDir: string;
+  isFallback: boolean;
+}
+
+type DocPageProps = DocRouteProps & LocaleDocPageExtra;
+
+export async function paths({ content }: PathsContext): Promise<
+  Array<{
+    params: { locale: string; slug: string[] };
+    props: DocPageProps;
+  }>
+> {
+  const { routeCtx } = await loadPage(content);
   const result: Array<{
     params: { locale: string; slug: string[] };
-    props: unknown;
+    props: DocPageProps;
   }> = [];
 
   for (const locale of Object.keys(routeCtx.settings.locales)) {
@@ -66,16 +78,16 @@ export function paths(): Array<{
       locale,
       routeSig: `locale-docs;${locale}`,
     })) {
+      // Fallback pages exist only in the default locale, so their
+      // doc-history lives under the EN docsDir; translated pages read
+      // their own locale dir.
+      const extra: LocaleDocPageExtra = {
+        contentDir: item.isFallback ? routeCtx.settings.docsDir : contentDir,
+        isFallback: item.isFallback,
+      };
       result.push({
         params: { locale, slug: item.slugParams },
-        props: {
-          ...(item.props as unknown as Record<string, unknown>),
-          // Fallback pages exist only in the default locale, so their
-          // doc-history lives under the EN docsDir; translated pages read
-          // their own locale dir.
-          contentDir: item.isFallback ? routeCtx.settings.docsDir : contentDir,
-          isFallback: item.isFallback,
-        },
+        props: { ...(item.props as DocRouteProps), ...extra },
       });
     }
   }
@@ -83,14 +95,17 @@ export function paths(): Array<{
   return result;
 }
 
-type PageArgs = {
-  params: { locale: string; slug: string[] };
-  contentDir: string;
-  isFallback: boolean;
-} & Record<string, unknown>;
+export const getStaticProps = (ctx: StaticPropsContext) => getDocPageStaticProps(ctx, settings);
 
-export default function LocaleDocsPage(props: PageArgs): JSX.Element {
-  return renderDocPage(props as never, {
+type PageArgs = DocPageBaseProps &
+  LocaleDocPageExtra & { params: { locale: string; slug: string[] } };
+
+export default async function LocaleDocsPage(
+  props: PageArgs,
+  { content }: PageContext,
+): Promise<JSX.Element> {
+  const { chrome } = await loadPage(content);
+  return chrome.renderDocPage(props, {
     locale: props.params.locale,
     isFallback: props.isFallback,
     docHistoryContentDir: props.contentDir,
