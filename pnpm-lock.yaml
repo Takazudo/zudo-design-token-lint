@@ -105,8 +105,8 @@ importers:
         specifier: ^24.0.0
         version: 24.19.4
       create-zudo-doc:
-        specifier: ^15.0.0
-        version: 15.0.0
+        specifier: ^15.0.1
+        version: 15.0.1
       html-validate:
         specifier: ^10.0.0
         version: 10.17.0(vitest@4.1.9)
@@ -1267,8 +1267,8 @@ packages:
   cose-base@2.2.0:
     resolution: {integrity: sha512-AzlgcsCbUMymkADOJtQm3wO9S3ltPfYOFD5033keQn9NJzIbtnZj+UdBJe7DYml/8TdbtHJW3j58SOnKhWY/5g==}
 
-  create-zudo-doc@15.0.0:
-    resolution: {integrity: sha512-Ac85ZEte3MacaJsVoOaTTz4SlO3XZ+l75cZAz+azc6JB8x0IO6DTjqSi92Cu4Wpd/Lxpjw2iVSPg1jadkaiZYg==}
+  create-zudo-doc@15.0.1:
+    resolution: {integrity: sha512-AqKwnVmxSd4C9RVUZ5hmjhDKX85pt8O0gr9acvqtIlXJGI3+SYya8j1VOv5ElI+T9q915QZwRtejT+S9Z9FPgw==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -3179,7 +3179,7 @@ snapshots:
       obug: 2.1.1
       std-env: 4.0.0
       tinyrainbow: 3.1.0
-      vitest: 4.1.9(@types/node@25.9.2)(@vitest/coverage-v8@4.1.9)(vite@8.0.16(@types/node@25.9.2)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.15)(yaml@2.8.3))
+      vitest: 4.1.9(@types/node@24.19.4)(@vitest/coverage-v8@4.1.9)(vite@8.0.16(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.22.4)(yaml@2.8.3))
 
   '@vitest/expect@4.1.9':
     dependencies:
@@ -3197,7 +3197,6 @@ snapshots:
       magic-string: 0.30.21
     optionalDependencies:
       vite: 8.0.16(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.22.4)(yaml@2.8.3)
-    optional: true
 
   '@vitest/mocker@4.1.9(vite@8.0.16(@types/node@25.9.2)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.15)(yaml@2.8.3))':
     dependencies:
@@ -3304,7 +3303,7 @@ snapshots:
     dependencies:
       layout-base: 2.0.1
 
-  create-zudo-doc@15.0.0:
+  create-zudo-doc@15.0.1:
     dependencies:
       '@clack/prompts': 1.9.0
       fs-extra: 11.4.1
@@ -4494,7 +4493,6 @@ snapshots:
       jiti: 2.6.1
       tsx: 4.22.4
       yaml: 2.8.3
-    optional: true
 
   vite@8.0.16(@types/node@25.9.2)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.15)(yaml@2.8.3):
     dependencies:
@@ -4538,7 +4536,6 @@ snapshots:
       '@vitest/coverage-v8': 4.1.9(vitest@4.1.9)
     transitivePeerDependencies:
       - msw
-    optional: true
 
   vitest@4.1.9(@types/node@25.9.2)(@vitest/coverage-v8@4.1.9)(vite@8.0.16(@types/node@25.9.2)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.15)(yaml@2.8.3)):
     dependencies:
