@@ -29,3 +29,6 @@ pnpm-debug.log*
 # `.claude/skills/zudo-design-token-lint-wisdom/`) and the build-generated
 # claude* content pages (doc/src/content/docs/claude*) are therefore gitignored
 # from the repo-root .gitignore, NOT here. See the repo-root .gitignore.
+
+# zfb 9 packaged Cloudflare preview output (zfb-adapter-cloudflare package --mode preview)
+.cloudflare/
