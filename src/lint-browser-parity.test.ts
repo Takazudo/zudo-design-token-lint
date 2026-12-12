@@ -206,28 +206,24 @@ const ARBITRARY_VALUE_CASES: ArbitraryCase[] = [
     'z-0',
   ].map((c) => zIndexCase(c, 'pass')),
   zIndexCase('z-[5]', 'pass', ['z-0', 'z-[5]']),
-  ...['z-[70]', 'p-[12px]', 'w-[28px]', 'bg-[#123]'].map(
-    (className): ArbitraryCase => ({
-      prohibited: ['z-{n}', 'p-{n}'],
-      allowed: [],
-      className,
-      expect: 'pass',
-    }),
-  ),
+  ...['z-[70]', 'p-[12px]', 'w-[28px]', 'bg-[#123]'].map((className): ArbitraryCase => ({
+    prohibited: ['z-{n}', 'p-{n}'],
+    allowed: [],
+    className,
+    expect: 'pass',
+  })),
   {
     prohibited: [{ pattern: 'p-{n}', arbitraryValues: 'check' }],
     allowed: [],
     className: 'p-[4]',
     expect: 'flag',
   },
-  ...['p-[12px]', 'p-[var(--gap)]'].map(
-    (className): ArbitraryCase => ({
-      prohibited: [{ pattern: 'p-{n}', arbitraryValues: 'check' }],
-      allowed: [],
-      className,
-      expect: 'pass',
-    }),
-  ),
+  ...['p-[12px]', 'p-[var(--gap)]'].map((className): ArbitraryCase => ({
+    prohibited: [{ pattern: 'p-{n}', arbitraryValues: 'check' }],
+    allowed: [],
+    className,
+    expect: 'pass',
+  })),
 ];
 
 describe('root/mirror parity — arbitraryValues "check" (issue #187)', () => {
