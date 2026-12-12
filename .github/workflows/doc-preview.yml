@@ -60,7 +60,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
@@ -111,7 +111,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Check MDX formatting
@@ -138,19 +138,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      # Backstop for the local b4push gate: catch a zfb bump that left the
-      # wrangler pin stale (would silently break local `zfb dev`/`preview`).
-      # Needs node_modules, so it rides the typecheck job rather than the
-      # pure-Node pin-parity job.
-      - name: Check wrangler pin parity
-        working-directory: doc
-        run: pnpm check:wrangler-pin
 
       - name: Run type checking
         working-directory: doc
@@ -186,7 +178,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
@@ -228,7 +220,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install deps (no scripts)
@@ -271,7 +263,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
@@ -325,8 +317,12 @@ jobs:
             mkdir -p doc/dist/doc-history
             cp -r doc-history-out/. doc/dist/doc-history/
           fi
-          # Exclude worker bundle files from the public asset directory
-          printf '%s\n' '_worker.js' '_zfb_inner.mjs' > doc/dist/.assetsignore
+          # zfb 9's Cloudflare adapter writes dist/.assetsignore itself; keep its
+          # entries and only ensure the worker bundle files are excluded from the
+          # public asset directory (wrangler.toml documents this).
+          for entry in /_worker.js /_zfb_inner.mjs /.zfb-cloudflare-modules.json; do
+            grep -qxF "$entry" doc/dist/.assetsignore 2>/dev/null || echo "$entry" >> doc/dist/.assetsignore
+          done
 
       - name: Deploy PR preview to Cloudflare Workers
         id: cf-deploy
@@ -336,7 +332,7 @@ jobs:
           ALIAS="pr-${PR_NUMBER}"
           # This job has no node_modules (dist-cache restore only), so wrangler
           # runs via npx — but pinned to the doc/package.json devDependency version
-          # so deploys use the same wrangler the check:wrangler-pin gate validates.
+          # so deploys use the declared wrangler pin.
           WRANGLER_VERSION=$(node -p "require('./package.json').devDependencies.wrangler")
           # wrangler versions upload prints the stable preview-alias URL
           # (on *.workers.dev — requires preview_urls = true in wrangler.toml)

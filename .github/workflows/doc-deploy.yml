@@ -63,7 +63,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
@@ -110,7 +110,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install deps (no scripts)
@@ -153,7 +153,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 24
+          node-version: 26.13.1
           cache: pnpm
 
       - name: Install dependencies
@@ -207,14 +207,17 @@ jobs:
             mkdir -p doc/dist/doc-history
             cp -r doc-history-out/. doc/dist/doc-history/
           fi
-          # Exclude _worker.js and _zfb_inner.mjs from the public asset directory
-          # so they are not served as downloadable files (wrangler.toml documents this).
-          printf '%s\n' '_worker.js' '_zfb_inner.mjs' > doc/dist/.assetsignore
+          # zfb 9's Cloudflare adapter writes dist/.assetsignore itself; keep its
+          # entries and only ensure the worker bundle files are excluded from the
+          # public asset directory (wrangler.toml documents this).
+          for entry in /_worker.js /_zfb_inner.mjs /.zfb-cloudflare-modules.json; do
+            grep -qxF "$entry" doc/dist/.assetsignore 2>/dev/null || echo "$entry" >> doc/dist/.assetsignore
+          done
 
       - name: Deploy to Cloudflare Workers (production)
         # No node_modules in this job (dist-cache restore only) — use npx, but
         # pinned to the doc/package.json devDependency version so production
-        # deploys use the wrangler the check:wrangler-pin gate validates.
+        # deploys use the declared wrangler pin.
         working-directory: doc
         run: |
           WRANGLER_VERSION=$(node -p "require('./package.json').devDependencies.wrangler")

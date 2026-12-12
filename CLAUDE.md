@@ -44,6 +44,7 @@ zudo-design-token-lint/
 │   ├── public/                   # Static assets copied to dist
 │   ├── zfb.config.ts             # zfb build config (theme, features, adapter, docSources)
 │   ├── wrangler.toml             # Cloudflare Workers deploy config
+│   ├── cloudflare.config.ts      # Local `zfb preview` (Workerd) config — zfb 9 adapter preview
 │   ├── setup-preset.json         # zfb preset metadata
 │   ├── tsconfig.json             # Doc site TS config
 │   └── package.json              # Doc site package.json
@@ -73,7 +74,7 @@ Run from the repo root via workspace `--filter` shortcuts (the underlying `doc/`
 ```bash
 pnpm dev:doc        # zfb dev — start local dev server (port 4321)
 pnpm build:doc      # zfb build — build static site
-pnpm preview:doc    # zfb preview — preview built site
+pnpm preview:doc    # package Cloudflare Build Output + zfb preview (Workerd, cloudflare.config.ts)
 pnpm check:doc      # zfb check — type checking
 ```
 
