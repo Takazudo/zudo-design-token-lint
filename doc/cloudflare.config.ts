@@ -1,7 +1,7 @@
-// Local `pnpm preview` configuration for zfb 9's packaged Cloudflare preview
+// Local `pnpm preview` configuration for zfb 10's packaged Cloudflare preview
 // (`zfb-adapter-cloudflare package --mode preview` + `zfb preview`).
 //
-// zfb 9 serves the adapter's generated dist/_worker.js through Workerd and
+// zfb 10 serves the adapter's generated dist/_worker.js through Workerd and
 // requires this file; it no longer hands off to `wrangler dev`. Production and
 // PR-preview deploys still run Wrangler against wrangler.toml — keep the
 // compatibility settings and asset handling here in step with that file.

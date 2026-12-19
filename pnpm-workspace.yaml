@@ -6,22 +6,47 @@ packages:
 # workerd need their build scripts to run; minimumReleaseAgeExclude preserves
 # the documented toolchain exceptions despite a global minimum release-age
 # policy. Copied from the reference repo's pnpm-workspace.yaml.
+#
+# pnpm 12 reads overrides, hoisting, and trust-policy settings from this file
+# (package.json "pnpm" and most .npmrc keys are ignored).
 allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+overrides:
+  fast-uri: '>=3.1.2'
+  dompurify: '>=3.4.8'
+  postcss: '>=8.5.10'
+  uuid: '>=11.1.1'
+  yaml: '>=2.8.3'
+  js-yaml: '>=4.2.0'
+  '@babel/core': '>=7.29.6'
+  esbuild: '>=0.28.1 <0.29'
+  undici: '>=7.28.0 <8'
+  ws: '>=8.21.0 <9'
+  gray-matter>js-yaml: '^3.13.1'
+  brace-expansion: '>=5.0.12'
+  source-map-js: '>=1.2.2'
+  semver: '>=7.8.6'
+  hono: '>=4.13.16 <5'
+  mermaid>katex: '>=0.18.2'
+publicHoistPattern:
+  - miniflare
+trustPolicyExclude:
+  - undici-types@6.21.0
 minimumReleaseAgeExclude:
-  - '@takazudo/zfb@9.0.1'
-  - '@takazudo/zfb-runtime@9.0.1'
-  - '@takazudo/zfb-md-wasm@9.0.1'
-  - '@takazudo/zfb-adapter-cloudflare@9.0.1'
-  - '@takazudo/zfb-slugify@9.0.1'
-  - '@takazudo/zfb-darwin-arm64@9.0.1'
-  - '@takazudo/zfb-darwin-x64@9.0.1'
-  - '@takazudo/zfb-linux-arm64-gnu@9.0.1'
-  - '@takazudo/zfb-linux-x64-gnu@9.0.1'
-  - '@takazudo/zfb-win32-x64-msvc@9.0.1'
-  - '@takazudo/zdtp@0.11.0'
-  - '@takazudo/zudo-doc@17.0.0'
-  - '@takazudo/zudo-doc-history-server@17.0.0'
-  - 'create-zudo-doc@17.0.0'
+  - '@takazudo/zfb@10.0.0'
+  - '@takazudo/zfb-runtime@10.0.0'
+  - '@takazudo/zfb-md-wasm@10.0.0'
+  - '@takazudo/zfb-adapter-cloudflare@10.0.0'
+  - '@takazudo/zfb-slugify@10.0.0'
+  - '@takazudo/zfb-darwin-arm64@10.0.0'
+  - '@takazudo/zfb-darwin-x64@10.0.0'
+  - '@takazudo/zfb-linux-arm64-gnu@10.0.0'
+  - '@takazudo/zfb-linux-x64-gnu@10.0.0'
+  - '@takazudo/zfb-win32-x64-msvc@10.0.0'
+  - '@takazudo/zdtp@0.11.3'
+  - '@takazudo/zudo-doc@19.0.0'
+  - '@takazudo/zudo-doc-history-server@19.0.0'
+  - 'create-zudo-doc@19.0.0'
+  - '@takazudo/zudo-icons@0.1.1'

@@ -159,7 +159,7 @@ export default defineConfig(
     ],
     // Cloudflare adapter — required for the Workers deploy (dist/_worker.js) and
     // any non-prerendered package-owned routes. Deploy bindings come from
-    // wrangler.toml; local `pnpm preview` reads cloudflare.config.ts (zfb 9).
+    // wrangler.toml; local `pnpm preview` reads cloudflare.config.ts (zfb 10).
     adapter: '@takazudo/zfb-adapter-cloudflare',
     wind: {
       sources: {

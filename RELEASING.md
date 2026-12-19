@@ -45,7 +45,7 @@ npm authenticates the `publish` and `cleanup` jobs by exchanging the job's GitHu
 is npm **trusted publishing**. No repository secret is used, and there is no fallback credential.
 If trusted publishing is not configured, the job fails with an explicit `auth-failed` outcome.
 
-- `pnpm publish` (pnpm 10.32.0) has no OIDC support of its own: it packs, then spawns `npm publish`.
+- `pnpm publish` (pnpm 12.29.0) has no OIDC support of its own: it packs, then spawns `npm publish`.
   The workflow therefore packs with pnpm in the unprivileged build job and publishes the tarball
   with the pinned npm directly. That is the same npm path `pnpm publish` would have used, but the
   OIDC credential is never exposed to dependency install scripts.
@@ -61,7 +61,7 @@ If trusted publishing is not configured, the job fails with an explicit `auth-fa
 
 ```bash
 git clone https://github.com/Takazudo/zudo-design-token-lint.git && cd zudo-design-token-lint
-corepack enable && pnpm install --frozen-lockfile
+mise install && pnpm install --frozen-lockfile
 node scripts/release/cli.mjs preflight [--github-mcp yes|no]
 ```
 
@@ -410,7 +410,7 @@ The live cutover is tracked in issue #192.
 Environment setup (owner, once):
 
 - repository `Takazudo/zudo-design-token-lint`;
-- install script `corepack enable && pnpm install --frozen-lockfile`;
+- install script `mise install && pnpm install --frozen-lockfile`;
 - internet access for at least `registry.npmjs.org`, `github.com`, `api.github.com`;
 - GitHub access for the account running the task, through the product's GitHub connection. A `gh`
   login is optional. Add a GitHub credential only if the owner decides to; the procedure does not
