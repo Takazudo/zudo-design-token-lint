@@ -10,7 +10,7 @@ export default defineConfig(
     // site mark.
     logo: '/img/logo.svg',
     siteDescription: 'Forbids Tailwind classes that violate design token rules',
-    siteUrl: 'https://zudo-design-token-lint.takazudomodular.com',
+    siteUrl: 'https://zudo-design-token-lint.zudolab.dev',
     locales: {
       ja: {
         label: 'JA',

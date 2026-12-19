@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@takazudo/zudo-design-token-lint.svg)](https://www.npmjs.com/package/@takazudo/zudo-design-token-lint)
 
-📖 **Documentation:** <https://zudo-design-token-lint.takazudomodular.com/>
+📖 **Documentation:** <https://zudo-design-token-lint.zudolab.dev/>
 
 Lint Tailwind CSS class names against design system tokens. Enforce semantic spacing and color tokens instead of raw numeric utilities.
 
@@ -55,7 +55,7 @@ Set `TOKEN_LINT_ALLOW_EMPTY=1` (also accepts `true`/`yes`/`on`) to exit `0` inst
 - `--json` — prints the results as a JSON array on stdout (the human-readable display still goes to stderr).
 - `--format github` — prints one `::error file=...,line=...::...` GitHub Actions workflow command per violation on stdout instead of the human display, so CI runs get inline annotations. Auto-selected when the `GITHUB_ACTIONS` env var is truthy (set automatically by GitHub Actions), unless `--format` is passed explicitly.
 
-See the [CLI doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/cli/) for full details.
+See the [CLI doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/cli/) for full details.
 
 ## Configuration
 
@@ -101,7 +101,7 @@ Create a `.design-token-lint.json` (or `design-token-lint.config.json`) in your 
 | `requireIgnoreReason` | `boolean`                       | Report a bare (reason-less) `design-token-lint-ignore` that shields a real violation, instead of suppressing it silently (default `false`)                                                                                                                               |
 | `reportUnusedIgnores` | `boolean`                       | Report a `design-token-lint-ignore` comment that suppressed nothing (default `false`)                                                                                                                                                                                    |
 
-All fields fall back to built-in defaults if omitted. See the [Configuration doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/configuration/) for the full reference.
+All fields fall back to built-in defaults if omitted. See the [Configuration doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/configuration/) for the full reference.
 
 #### `allowed`
 
@@ -122,7 +122,7 @@ Inherit `prohibited`/`allowed` patterns from one or more built-in presets instea
 }
 ```
 
-Two presets are registered: `default` (this package's built-in `prohibited`/`allowed` lists) and `z-index` (opt-in numeric z-index ban — flags `z-{n}` and arbitrary-value spellings like `z-[70]`, allows `z-0`). Presets never auto-compose with `default` — list it explicitly if you want the defaults plus another preset. `prohibitedAdd`/`allowedAdd` append extra entries on top of whatever `extends` (or the built-in default) resolved to, without re-listing the full pattern list. An unknown preset name is a config error. See the [Configuration doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/configuration/#fields-extends) for the full merge semantics.
+Two presets are registered: `default` (this package's built-in `prohibited`/`allowed` lists) and `z-index` (opt-in numeric z-index ban — flags `z-{n}` and arbitrary-value spellings like `z-[70]`, allows `z-0`). Presets never auto-compose with `default` — list it explicitly if you want the defaults plus another preset. `prohibitedAdd`/`allowedAdd` append extra entries on top of whatever `extends` (or the built-in default) resolved to, without re-listing the full pattern list. An unknown preset name is a config error. See the [Configuration doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/configuration/#fields-extends) for the full merge semantics.
 
 #### Structured `prohibited` entries
 
@@ -143,7 +143,7 @@ Instead of a plain string, a `prohibited`/`prohibitedAdd` entry can be an object
 
 `category` (e.g. `"sizing"`, `"z-index"`) is copied onto the resulting `Violation.category` when the rule matches, so tooling can group or filter by rule family. The default config's numeric sizing-scale ban (`w-{n}`, `h-{n}`, `size-{n}`, `min-w-{n}`, `max-w-{n}`, `min-h-{n}`, `max-h-{n}`, `basis-{n}`) uses this shape with `category: "sizing"`; fraction (`w-1/2`), arbitrary-value (`w-[32px]`), and zero (`w-0`) forms still pass. Plain string entries never produce a `category`.
 
-`arbitraryValues` (`"skip"` by default, or `"check"`) decides whether arbitrary-value classes are in scope for the rule. By default every class containing `[` passes — for spacing and color the bracket form is the deliberate escape hatch. With `"check"`, the bracket body is evaluated as the value: `z-[70]`, `-z-[1]`, `hover:z-[60]` and token-less `z-[calc(70+1)]` are flagged, while `z-[var(--z-modal)]`, `z-[calc(var(--z-modal)+1)]`, `z-[auto]` and `z-[0]` pass, and the bracket form follows `allowed` (`z-[5]` passes when `z-5` or `z-[5]` is allowed). The `var()`/`calc()` classification is shared with the CSS `zIndex` rule. The `z-index` preset sets `"check"`. See the [Configuration doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/configuration/#fields-prohibited-arbitraryvalues) for the full table.
+`arbitraryValues` (`"skip"` by default, or `"check"`) decides whether arbitrary-value classes are in scope for the rule. By default every class containing `[` passes — for spacing and color the bracket form is the deliberate escape hatch. With `"check"`, the bracket body is evaluated as the value: `z-[70]`, `-z-[1]`, `hover:z-[60]` and token-less `z-[calc(70+1)]` are flagged, while `z-[var(--z-modal)]`, `z-[calc(var(--z-modal)+1)]`, `z-[auto]` and `z-[0]` pass, and the bracket form follows `allowed` (`z-[5]` passes when `z-5` or `z-[5]` is allowed). The `var()`/`calc()` classification is shared with the CSS `zIndex` rule. The `z-index` preset sets `"check"`. See the [Configuration doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/configuration/#fields-prohibited-arbitraryvalues) for the full table.
 
 #### `suggestions`
 
@@ -274,7 +274,7 @@ To skip an entire file, add a `design-token-lint-ignore-file` comment anywhere i
 }
 ```
 
-Two opt-in config flags add hygiene checks on top of these comments: `requireIgnoreReason` reports a bare (reason-less) ignore that shields a real violation, and `reportUnusedIgnores` reports an ignore that suppressed nothing. See the [Ignore Syntax doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/ignore-syntax/) for the full reference, including reason-text conventions.
+Two opt-in config flags add hygiene checks on top of these comments: `requireIgnoreReason` reports a bare (reason-less) ignore that shields a real violation, and `reportUnusedIgnores` reports an ignore that suppressed nothing. See the [Ignore Syntax doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/ignore-syntax/) for the full reference, including reason-text conventions.
 
 ## CSS/SCSS Scanning (Opt-in)
 
@@ -290,7 +290,7 @@ Beyond Tailwind classes, an opt-in `css` config section scans plain CSS/SCSS dec
 }
 ```
 
-Both rules are default-`false`; the whole section is absent by default, so nothing changes until you add it. `zIndex: true` flags raw integers (`z-index: 9999;`) and token-less calculations (`calc(70 + 1)`), while allowing `var(--z-*)`, a `calc()` containing a `var()`, and the standard CSS keywords. The object form, `zIndex: { "allowed": [0] }`, enables the rule while exempting the listed integer values; negative integers are valid and duplicates are deduplicated. `colorLiterals` flags `#hex`, `rgb()`/`rgba()`, `hsl()`/`hsla()`, and `oklch()`/`oklab()` values while allowing `var(...)`, `transparent`, `currentColor`, and other keyword-only values. The same `design-token-lint-ignore` comments work here too. See the [Configuration doc page](https://zudo-design-token-lint.takazudomodular.com/docs/guide/configuration/#fields-css) for the full rule tables and documented v1 false negatives (e.g. custom-property/SCSS-variable definitions holding a literal).
+Both rules are default-`false`; the whole section is absent by default, so nothing changes until you add it. `zIndex: true` flags raw integers (`z-index: 9999;`) and token-less calculations (`calc(70 + 1)`), while allowing `var(--z-*)`, a `calc()` containing a `var()`, and the standard CSS keywords. The object form, `zIndex: { "allowed": [0] }`, enables the rule while exempting the listed integer values; negative integers are valid and duplicates are deduplicated. `colorLiterals` flags `#hex`, `rgb()`/`rgba()`, `hsl()`/`hsla()`, and `oklch()`/`oklab()` values while allowing `var(...)`, `transparent`, `currentColor`, and other keyword-only values. The same `design-token-lint-ignore` comments work here too. See the [Configuration doc page](https://zudo-design-token-lint.zudolab.dev/docs/guide/configuration/#fields-css) for the full rule tables and documented v1 false negatives (e.g. custom-property/SCSS-variable definitions holding a literal).
 
 ## Programmatic API
 
@@ -342,7 +342,7 @@ This linter uses static analysis with bounded source scanning and regex-based ru
 - **Escaped quotes**: `className="p-4 \"m-8\""` may extract incorrectly due to unhandled escape sequences
 - **CSS/SCSS scanning (opt-in `css` section)**: v1 is declaration-based only — a literal color/z-index value inside a custom-property/SCSS-variable definition (`--brand: #f00;`, `$brand: #f00;`) or an SCSS map is not flagged, by design
 
-These are inherent to the static analysis approach and are not bugs. See the [Known Limitations doc page](https://zudo-design-token-lint.takazudomodular.com/docs/reference/limitations/) for the full reference.
+These are inherent to the static analysis approach and are not bugs. See the [Known Limitations doc page](https://zudo-design-token-lint.zudolab.dev/docs/reference/limitations/) for the full reference.
 
 ## License
 
