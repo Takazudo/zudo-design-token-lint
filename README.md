@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Takazudo/zudo-design-token-lint/main/doc/public/img/brand/zudo-design-token-lint-lockup-white.svg">
+  <img src="https://raw.githubusercontent.com/Takazudo/zudo-design-token-lint/main/doc/public/img/brand/zudo-design-token-lint-lockup.svg" alt="Design Token Lint" width="340">
+</picture>
+
 # @takazudo/zudo-design-token-lint
 
 [![npm version](https://img.shields.io/npm/v/@takazudo/zudo-design-token-lint.svg)](https://www.npmjs.com/package/@takazudo/zudo-design-token-lint)

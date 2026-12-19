@@ -63,3 +63,13 @@
   font-family: var(--font-futura);
   font-weight: var(--font-weight-normal);
 }
+
+/* Replace Bauhaus's dot while keeping its combined width and gap (0.95em). */
+html[data-theme-pack="bauhaus"] header [data-header-logo]::before {
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.2em;
+  vertical-align: -0.08em;
+  border-radius: 0;
+  mask: url("/img/logo.svg") center / contain no-repeat;
+}
