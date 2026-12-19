@@ -4,7 +4,7 @@
 
 `@takazudo/zudo-design-token-lint` — a linter that enforces semantic design tokens instead of raw Tailwind numeric utilities.
 
-**Hybrid repo:** the repository root is the npm package (primary, TypeScript + vitest); `doc/` is a separate pnpm workspace member hosting the zfb documentation site, deployed to Cloudflare Workers at `https://zudo-design-token-lint.takazudomodular.com/`.
+**Hybrid repo:** the repository root is the npm package (primary, TypeScript + vitest); `doc/` is a separate pnpm workspace member hosting the zfb documentation site, deployed to Cloudflare Workers at `https://zudo-design-token-lint.zudolab.dev/`.
 
 ## Directory Layout
 
@@ -94,7 +94,7 @@ Keep the public documentation (`doc/src/content/docs/reference/api/`, plus its `
 
 The doc site is hosted on **Cloudflare Workers** (static assets) at base `/` — no subpath prefix (`zudoDoc({...})`'s `base` field in `doc/zfb.config.ts` defaults to `"/"`).
 
-- **Live URL**: `https://zudo-design-token-lint.takazudomodular.com/`
+- **Live URL**: `https://zudo-design-token-lint.zudolab.dev/`
 - **Production**: push to `main` → `doc-deploy.yml` → `wrangler deploy`
 - **PR Preview**: PRs targeting `main` or any `base/**` sweep branch → `doc-preview.yml` → Workers preview deployment + check matrix (preview URL posted as a PR comment)
 
