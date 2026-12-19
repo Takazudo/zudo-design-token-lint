@@ -30,8 +30,9 @@ zudo-design-token-lint/
 ├── scripts/release/              # Release CLI + policy (cli.mjs, lib.mjs, registry.mjs) + tests
 ├── .agents/skills/make-release/  # Codex repository skill → RELEASING.md
 ├── LICENSE
-├── pnpm-workspace.yaml           # workspace: ["doc"]; allowBuilds + minimumReleaseAgeExclude policy
-├── .npmrc                        # install-affecting settings (applied workspace-wide by pnpm)
+├── pnpm-workspace.yaml           # workspace: ["doc"]; allowBuilds, overrides, hoist/trust policy
+├── mise.toml                     # Node.js + pnpm versions (single source of truth)
+├── .npmrc                        # auth/registry settings (pnpm 12 ignores most other keys)
 ├── doc/                          # zfb doc host-app (workspace member)
 │   ├── src/                      # Source
 │   │   ├── content/              # docs/docs-ja + docs-v2.0/docs-v2.0-ja (archived version)
@@ -44,7 +45,7 @@ zudo-design-token-lint/
 │   ├── public/                   # Static assets copied to dist
 │   ├── zfb.config.ts             # zfb build config (theme, features, adapter, docSources)
 │   ├── wrangler.toml             # Cloudflare Workers deploy config
-│   ├── cloudflare.config.ts      # Local `zfb preview` (Workerd) config — zfb 9 adapter preview
+│   ├── cloudflare.config.ts      # Local `zfb preview` (Workerd) config — zfb 10 adapter preview
 │   ├── setup-preset.json         # zfb preset metadata
 │   ├── tsconfig.json             # Doc site TS config
 │   └── package.json              # Doc site package.json
@@ -53,9 +54,13 @@ zudo-design-token-lint/
 
 **Workspace policy:**
 
-- `pnpm-workspace.yaml` (root only) holds `allowBuilds` (esbuild, sharp, workerd) and `minimumReleaseAgeExclude` entries needed by zfb.
-- `.npmrc` at the workspace root controls install-affecting settings for the whole workspace.
+- `pnpm-workspace.yaml` (root only) holds `allowBuilds` (esbuild, sharp, workerd), `minimumReleaseAgeExclude` entries needed by zfb, dependency `overrides`, `publicHoistPattern`, and `trustPolicyExclude`. pnpm 12 reads those settings from this file.
+- `.npmrc` at the workspace root is reserved for auth/registry settings.
 - `docSources` in `doc/zfb.config.ts`'s `zudoDoc({...})` call uses the `claude-code` preset with `root: '../.claude'` — the repo root `.claude/` directory, one level above `doc/` — and `scanRoot: '..'` for CLAUDE.md discovery. Output lives under `/docs/claude/`.
+
+## Tool versions
+
+`mise.toml` is the single source of truth for Node.js and pnpm (`node` 26.15.1, `pnpm` 12.29.0). Install with `mise install`, then run the commands below. `package.json`'s `packageManager` field stays aligned with `mise.toml`. CI installs the same pins via `jdx/mise-action`. The lint-package CI matrix still exercises Node 20/22/24 for published-runtime compatibility; the doc site requires Node `>=26.15.0`.
 
 ## Commands (Root — Lint Package)
 
