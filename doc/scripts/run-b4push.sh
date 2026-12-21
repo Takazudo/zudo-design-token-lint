@@ -35,10 +35,11 @@ fail() { echo "❌ $1"; FAILURES+=("$1"); }
 skip() { echo "⏭  $1 (skipped)"; }
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$ROOT_DIR/.." && pwd)"
 
 # ── Step 1: Format check (mdx) ────────────────────────
 step "Format check (mdx)"
-if (cd "$ROOT_DIR" && pnpm format:md:check); then
+if (cd "$REPO_ROOT" && pnpm format:md:check); then
   pass "Format check passed"
 else
   fail "Format check"

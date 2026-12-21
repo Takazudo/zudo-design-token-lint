@@ -1,6 +1,6 @@
 ---
 name: make-release
-description: Release the @takazudo/zudo-design-token-lint npm package by following the repository's RELEASING.md (version proposal, bump + bilingual changelog, land on main, CI on the exact commit, tag or release.yml dispatch, watch publish.yml, which publishes via npm OIDC and finalizes the GitHub Release). Use when asked to bump the version, cut or make a release, publish, or resume a failed release of this package. Do not use for doc-site deploys (those happen automatically on push to main) or for other packages.
+description: "Release the @takazudo/zudo-design-token-lint npm package by following the repository's RELEASING.md (version proposal, bump + bilingual changelog, land on main, CI on the exact commit, tag or release.yml dispatch, watch publish.yml, which publishes via npm OIDC and finalizes the GitHub Release). Use when asked to bump the version, cut or make a release, publish, or resume a failed release of this package. Do not use for doc-site deploys (those happen automatically on push to main) or for other packages."
 ---
 
 # make-release

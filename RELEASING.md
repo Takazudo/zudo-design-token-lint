@@ -260,6 +260,7 @@ run first; it performs every admission check and mutates nothing. Then the same 
 - **GitHub MCP:** `run_workflow` with owner `Takazudo`, repo `zudo-design-token-lint`, workflow
   `release.yml`, ref `main`, inputs `{"version": "<version>", "sha": "<sha>", "dry_run": "true",
 "request_id": "<request_id>"}`.
+
 - **Manual (no dispatch capability):** the owner opens Actions → "Start release" → "Run workflow"
   on `main` and enters the same inputs. The session hands off and stops; it does not ask for a
   token.

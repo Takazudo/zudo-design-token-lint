@@ -75,8 +75,9 @@ now, decoupled from the current state of `main`.
   because the CLI's `isMainModule()`/shebang/`process.exit` plumbing has
   broken silently before under `pnpm`'s `.bin` symlink indirection — see the
   realpath-comparison comment in `src/cli.ts`.
-- **A `lint` step (`prettier --check`) runs in T1** (`ci.yml`), which the
-  archetype baseline doesn't call out explicitly. Cheap, kept.
+- **A `lint` step (`prettier --check` plus `@takazudo/mdx-formatter --check`) runs in T1** (`ci.yml`), which the
+  archetype baseline doesn't call out explicitly. Cheap, kept. Markdown/MDX
+  formatting is owned by `@takazudo/mdx-formatter`; Prettier ignores `*.md`/`*.mdx`.
 - **Dogfooding.** `.design-token-lint.json` at the repo root configures the
   linter to lint its own source (`pnpm dlx @takazudo/zudo-design-token-lint`
   once published, or `node dist/cli.js` locally) — not a CI gate today, but
