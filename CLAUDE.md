@@ -41,6 +41,7 @@ zudo-design-token-lint/
 │   │   ├── styles/                # global.css (token overrides, brand typography)
 │   │   └── chrome-bindings.tsx   # Host-callables binding for the <Playground> MDX tag
 │   ├── pages/                    # Host-app routing layer (zfb entry points)
+│   ├── brand/                    # Social-card SVG source + optional renderer
 │   ├── scripts/                  # check-* / b4push / setup-doc-skill helper scripts
 │   ├── public/                   # Static assets copied to dist
 │   ├── zfb.config.ts             # zfb build config (theme, features, adapter, docSources)
