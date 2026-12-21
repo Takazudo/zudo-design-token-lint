@@ -30,8 +30,8 @@ pages/[locale]/docs/[[...slug]].tsx
 # typography overrides (Futura tokens / [data-header-logo]); see in-file comments.
 src/styles/global.css
 
-# Branded favicon assets instead of the generic ones; the SVG template is absent
-# because the detailed source mark is unreadable at favicon sizes.
+# Branded favicon assets instead of the generic ones. The SVG is the
+# theme-adaptive mark; raster icons are regenerated from it.
 public/favicon-16x16.png
 public/favicon-32x32.png
 public/favicon.ico

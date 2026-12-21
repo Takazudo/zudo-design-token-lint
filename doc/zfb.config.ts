@@ -24,7 +24,7 @@ export default defineConfig(
     metaTags: {
       description: true,
       keywords: 'design token, Takazudo, lint, frontend, utility',
-      ogImage: '/img/ogp.png',
+      ogImage: '/img/social-card.png',
       ogSiteName: true,
       twitterCard: 'summary_large_image',
       twitterCreator: '@Takazudo',

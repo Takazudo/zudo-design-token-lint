@@ -1,45 +1,68 @@
-// One-off generator for favicon.ico / favicon-32x32.png / favicon-16x16.png.
-// Source mark: the bird+fish icon cropped from the top-left square of
-// public/img/logo.svg (viewBox 0 0 1200 630 — the same square region used as
-// the ogp.png background color, #181818).
+// One-off generator for favicon.ico / favicon-32x32.png / favicon-16x16.png
+// and apple-touch-icon.png.
+// Source mark: public/favicon.svg (theme-adaptive #111111 / #ffffff). Raster
+// outputs follow the zudo-website-planner convention: black mark on a white
+// backing. The SVG favicon itself stays adaptive and is committed as-is.
 //
-// zudo-doc 4.5.0's HeadWithDefaults hardcodes these three favicon links
-// (not configurable), so filenames/paths must match exactly:
+// zudo-doc's HeadWithDefaults emits these favicon links by default:
+//   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 //   <link rel="icon" href="/favicon.ico" sizes="any">
 //   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 //   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+// apple-touch-icon.png is served at the conventional /apple-touch-icon.png path.
 //
 // Run once with: node doc/scripts/generate-favicons.mjs
 // Not wired into the build — output is committed as static binaries.
 
 import sharp from "sharp";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const docRoot = path.resolve(__dirname, "..");
-const srcSvg = path.join(docRoot, "public/img/logo.svg");
+const srcSvg = path.join(docRoot, "public/favicon.svg");
 const publicDir = path.join(docRoot, "public");
 
-const BG = "#181818"; // sampled from public/img/ogp.png background
+const INK = "#000000";
+const BACKING = "#ffffff";
+const RASTER_SIZES = [16, 32, 48];
+const APPLE_SIZE = 180;
+const APPLE_PADDING = 16;
 
-// logo.svg viewBox is 0 0 1200 630 — the bird+fish mark sits fully inside
-// the left 630x630 square (the wordmark "ZDTL" occupies the right portion
-// and is excluded here since it's unreadable at favicon sizes).
-const SQUARE_RENDER_SIZE = 1260; // high-res base, downscaled per output size
+function rasterSvg(svgText) {
+  const pathMatch = svgText.match(/<path\b[^>]*\sd="([^"]+)"/);
+  if (!pathMatch) {
+    throw new Error("favicon.svg is missing a path d attribute");
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="${INK}" fill-rule="evenodd" d="${pathMatch[1]}"/></svg>`;
+}
 
-async function renderSquareBase() {
-  return sharp(srcSvg, { density: 300 })
-    .resize(SQUARE_RENDER_SIZE * 2, SQUARE_RENDER_SIZE)
-    .extract({ left: 0, top: 0, width: SQUARE_RENDER_SIZE, height: SQUARE_RENDER_SIZE })
-    .flatten({ background: BG })
+async function renderSquarePng(svg, size) {
+  return sharp(Buffer.from(svg), { density: 384 })
+    .resize(size, size)
+    .flatten({ background: BACKING })
+    .removeAlpha()
     .png()
     .toBuffer();
 }
 
-async function renderSquarePng(baseBuffer, size) {
-  return sharp(baseBuffer).resize(size, size).png().toBuffer();
+async function renderAppleTouchIcon(svg) {
+  const inner = APPLE_SIZE - APPLE_PADDING * 2;
+  const mark = await renderSquarePng(svg, inner);
+  return sharp({
+    create: {
+      width: APPLE_SIZE,
+      height: APPLE_SIZE,
+      channels: 3,
+      background: BACKING,
+    },
+  })
+    .composite([{ input: mark, left: APPLE_PADDING, top: APPLE_PADDING }])
+    .flatten({ background: BACKING })
+    .removeAlpha()
+    .png()
+    .toBuffer();
 }
 
 // ICO container: modern (Vista+) ICO allows embedding PNG data directly per
@@ -71,22 +94,23 @@ function buildIco(pngBuffers) {
 }
 
 async function main() {
-  const base = await renderSquareBase();
-  const png32 = await renderSquarePng(base, 32);
-  const png16 = await renderSquarePng(base, 16);
-  const png48 = await renderSquarePng(base, 48);
+  const svg = rasterSvg(await readFile(srcSvg, "utf8"));
+  const frames = {};
+  for (const size of RASTER_SIZES) {
+    frames[size] = await renderSquarePng(svg, size);
+  }
 
-  await writeFile(path.join(publicDir, "favicon-32x32.png"), png32);
-  await writeFile(path.join(publicDir, "favicon-16x16.png"), png16);
+  await writeFile(path.join(publicDir, "favicon-32x32.png"), frames[32]);
+  await writeFile(path.join(publicDir, "favicon-16x16.png"), frames[16]);
 
-  const ico = buildIco([
-    { size: 16, buffer: png16 },
-    { size: 32, buffer: png32 },
-    { size: 48, buffer: png48 },
-  ]);
+  const ico = buildIco(RASTER_SIZES.map((size) => ({ size, buffer: frames[size] })));
   await writeFile(path.join(publicDir, "favicon.ico"), ico);
 
-  console.log("Generated favicon-32x32.png, favicon-16x16.png, favicon.ico");
+  await writeFile(path.join(publicDir, "apple-touch-icon.png"), await renderAppleTouchIcon(svg));
+
+  console.log(
+    "Generated favicon-32x32.png, favicon-16x16.png, favicon.ico, apple-touch-icon.png",
+  );
 }
 
 main().catch((err) => {
