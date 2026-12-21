@@ -68,8 +68,10 @@ zudo-design-token-lint/
 pnpm build          # Compile TypeScript to dist/ (tsc)
 pnpm test           # Run tests (vitest run)
 pnpm test:watch     # Watch mode
-pnpm lint           # prettier --check .
-pnpm lint:fix       # prettier --write .
+pnpm lint           # prettier --check . && mdx-formatter --check
+pnpm lint:fix       # prettier --write . && mdx-formatter --write
+pnpm format:md      # format repo .md/.mdx with @takazudo/mdx-formatter
+pnpm format:md:check
 ```
 
 ## Commands (Doc Site)

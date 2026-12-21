@@ -5,7 +5,7 @@
 # deployment before it lands on `main`). The pipeline:
 #   1. Template drift check (needs pnpm install — create-zudo-doc devDep)
 #   2. Pin parity check (pure-Node, reads doc/package.json only)
-#   3. Format check (pnpm dlx, no install needed)
+#   3. Format check (pinned @takazudo/mdx-formatter, repo-wide .md/.mdx)
 #   4. Type check (pnpm check) + wrangler pin check
 #   5. Build the zfb docs site (full clone) + link check
 #   6. HTML validate
@@ -86,9 +86,8 @@ jobs:
   # ---------------------------------------------------------------------------
   # Job 0.6: Format check
   # ---------------------------------------------------------------------------
-  # Runs `pnpm dlx @takazudo/mdx-formatter --check ...` — fetches the
-  # formatter on the fly, so no pnpm install is needed. Only pnpm + node
-  # are required so that `pnpm dlx` resolves correctly.
+  # Uses the pinned @takazudo/mdx-formatter devDependency, so this job
+  # installs the workspace before checking every tracked .md/.mdx file.
   format-check:
     name: Format Check
     runs-on: ubuntu-latest
@@ -101,8 +100,10 @@ jobs:
       - name: Setup Node.js and pnpm
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      - name: Check MDX formatting
-        working-directory: doc
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Markdown/MDX formatting
         run: pnpm format:md:check
 
   # ---------------------------------------------------------------------------

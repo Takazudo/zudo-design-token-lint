@@ -50,3 +50,7 @@ minimumReleaseAgeExclude:
   - '@takazudo/zudo-doc-history-server@19.1.1'
   - 'create-zudo-doc@19.1.1'
   - '@takazudo/zudo-icons@0.1.1'
+  - '@takazudo/mdx-formatter@1.3.2'
+  - '@cloudflare/workers-utils@0.67.1'
+  - miniflare@5.20261217.0
+  - wrangler@4.176.1
