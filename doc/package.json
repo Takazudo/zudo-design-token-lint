@@ -22,12 +22,12 @@
   "dependencies": {
     "@shikijs/transformers": "^4.6.1",
     "@takazudo/zdtp": "0.11.3",
-    "@takazudo/zfb": "10.0.0",
-    "@takazudo/zfb-adapter-cloudflare": "10.0.0",
-    "@takazudo/zfb-md-wasm": "10.0.0",
-    "@takazudo/zfb-runtime": "10.0.0",
-    "@takazudo/zudo-doc": "^19.0.0",
-    "@takazudo/zudo-doc-history-server": "^19.0.0",
+    "@takazudo/zfb": "10.0.1",
+    "@takazudo/zfb-adapter-cloudflare": "10.0.1",
+    "@takazudo/zfb-md-wasm": "10.0.1",
+    "@takazudo/zfb-runtime": "10.0.1",
+    "@takazudo/zudo-doc": "^19.1.1",
+    "@takazudo/zudo-doc-history-server": "^19.1.1",
     "clsx": "^2.1.0",
     "diff": "^8.0.3",
     "gray-matter": "^4.0.0",
@@ -41,13 +41,13 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "cf": "1.1.0",
-    "create-zudo-doc": "^19.0.0",
+    "cf": "1.2.0",
+    "create-zudo-doc": "^19.1.1",
     "html-validate": "^10.17.1",
     "pagefind": "^1.6.0",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
-    "wrangler": "4.172.1"
+    "wrangler": "4.176.0"
   }
 }
