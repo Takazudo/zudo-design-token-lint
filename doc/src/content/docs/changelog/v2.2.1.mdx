@@ -1,0 +1,19 @@
+---
+title: v2.2.1
+description: The CLI's file scanning moves to glob 14, which clears four moderate advisories in glob and minimatch. The linter's rules and public API are unchanged.
+sidebar_position: 9985
+category: changelog
+---
+
+This release updates the package that finds the files to scan. The linter's rules and its public API are unchanged.
+
+## Linter
+
+- The runtime dependency `glob` moves from 13 to 14, which brings in `minimatch` 11. This clears the advisories GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 for projects that install this package (`e9228f1`).
+- Node 18 is still supported. On Node 18, npm may print an engine warning for transitive packages such as `minimatch`; the CLI still runs there (`e9228f1`).
+- `minimatch` 11 follows Bash more closely in some edge cases, so an unusual glob in `patterns` or `ignore` can match slightly differently (`e9228f1`).
+
+## Documentation
+
+- The documentation site moves to `https://zudo-design-token-lint.zudolab.dev/` and has a new logo, social card and favicon (`3e9d8bc`, `d3b4499`, `16e98de`).
+- The doc site validates its HTML with html-validate 11 and no longer declares packages that nothing imports (`e9228f1`).
