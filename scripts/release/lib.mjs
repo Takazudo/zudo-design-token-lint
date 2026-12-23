@@ -246,9 +246,10 @@ function bumpTriple({ major, minor, patch }, level) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-// Base-tag rule: no-arg promotion from a prerelease analyses from the last STABLE tag.
+// Base-tag rule: leaving a prerelease for a stable version analyses from the last
+// STABLE tag, so breaking changes that shipped in the prereleases are seen again.
 export function needsStableBase({ current, arg }) {
-  return isPrerelease(current) && !arg;
+  return isPrerelease(current) && !/^next\b/.test(arg);
 }
 
 // arg: '' | 'major' | 'minor' | 'patch' | 'next' | 'next major|minor|patch' | 'stable'
@@ -309,7 +310,8 @@ export function computeNextVersion({ current, arg = '', commits = [], lastStable
 
 // Files that end up in, or shape, the published npm tarball.
 export const PACKAGE_PATHS = ['src', 'package.json', 'tsconfig.json', 'README.md', 'LICENSE'];
-const UNPUBLISHED_SOURCE = /\.test\.ts$|^src\/test-utils\.ts$/;
+// Mirrors tsconfig.json: only these sources are compiled into dist/.
+const compiled = (f) => /^src\/.*\.ts$/.test(f) && !/\.test\.ts$|^src\/test-utils\.ts$/.test(f);
 const REPO_ONLY_FIELDS = ['version', 'devDependencies', 'scripts', 'packageManager'];
 
 // Does anything in the range reach consumers of the npm package?
@@ -323,7 +325,7 @@ export function hasPackageChanges({ files, basePackage, headPackage }) {
   return files.some((f) =>
     f === 'package.json'
       ? consumerView(basePackage) !== consumerView(headPackage)
-      : !UNPUBLISHED_SOURCE.test(f),
+      : !f.startsWith('src/') || compiled(f),
   );
 }
 
@@ -340,18 +342,19 @@ export function decideRelease({
   commits,
   lastStable,
   confirm = false,
+  supersede = false,
   currentTagged,
   bump = null,
   collisions = [],
   packageChanged = true,
 }) {
   const hold = (reason, message) => ({ decision: 'hold', reason, message });
-  const words = String(arg).trim().split(/\s+/).filter(Boolean);
-  if (!currentTagged) {
+  const words = arg.split(/\s+/).filter(Boolean);
+  if (!currentTagged && !supersede) {
     if (words.length > 0 || bump?.commitsAfter !== 0) {
       return hold(
         'unreleased-candidate',
-        `${current} is already bumped but has no tag${bump ? ` (bump ${bump.sha}, ${bump.commitsAfter} commit(s) after it)` : ''}. Decide: release that commit, or cut a new version that includes the newer commits`,
+        `${current} is already bumped but has no tag${bump ? ` (bump ${bump.sha}, ${bump.commitsAfter} commit(s) after it)` : ''}. Decide: release that commit, or cut a new version that includes the newer commits (--supersede)`,
       );
     }
     return confirm
@@ -372,7 +375,10 @@ export function decideRelease({
   const from = parseVersion(current);
   const stableMajor = parseVersion(lastStable ?? current).major;
   const breaking = commits.some((c) => categorizeCommit(c) === 'breaking');
-  const majorChosen = words.includes('major') || (words.length > 0 && target.major === from.major);
+  const majorChosen =
+    words.includes('major') ||
+    arg === 'stable' ||
+    (arg === 'next' && from.preId !== null && target.major === from.major);
   if (target.major > stableMajor && !majorChosen) {
     return hold(
       'major',

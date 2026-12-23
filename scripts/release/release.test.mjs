@@ -759,7 +759,7 @@ describe('review fixes', () => {
     const planGit = (tags) => (cmd, args) => {
       const stdout = {
         tag: tags,
-        'ls-remote': `${SHA}\trefs/heads/main\n${SHA}\trefs/tags/v2.2.0\n`,
+        'ls-remote': `${SHA}\trefs/heads/main\n${SHA}\trefs/tags/v2.2.0\n${SHA}\trefs/tags/v2.10.0-rc.1\n`,
         show: JSON.stringify(pkg('2.2.0')),
       }[args[0]];
       return { code: 0, stdout: stdout ?? '', stderr: '' };
@@ -1356,6 +1356,11 @@ describe('release decision', () => {
       'breaking-below-major',
       { current: '2.2.0-next.1', arg: 'next', commits: [c('feat!: x')] },
     ],
+    [
+      'patch on a major prerelease',
+      'major',
+      { current: '3.0.0-next.1', arg: 'patch', lastStable: '2.1.0' },
+    ],
     ['nothing published changed', 'no-package-changes', { packageChanged: false }],
     [
       'version already tagged elsewhere',
@@ -1377,7 +1382,11 @@ describe('release decision', () => {
       { ...untagged, arg: 'minor' },
     ]) {
       expect(decide(opts)).toMatchObject({ decision: 'hold', reason: 'unreleased-candidate' });
+      expect(decide({ ...opts, supersede: true }).decision).toBe('proceed');
     }
+    expect(
+      decide({ ...untagged, arg: 'minor', supersede: true, commits: [c('feat!: x')] }).reason,
+    ).toBe('breaking-below-major');
   });
 
   it('package changes: only what reaches npm consumers counts', () => {
@@ -1386,6 +1395,7 @@ describe('release decision', () => {
       hasPackageChanges({ files, basePackage: base, headPackage: head });
     expect(changed([])).toBe(false);
     expect(changed(['src/rules.test.ts', 'src/test-utils.ts'])).toBe(false);
+    expect(changed(['src/__fixtures__/matrix.json'])).toBe(false);
     expect(changed(['package.json'], { ...base, devDependencies: { a: '2' } })).toBe(false);
     expect(changed(['package.json'], { ...base, dependencies: { glob: '2' } })).toBe(true);
     expect(changed(['src/rules.ts'])).toBe(true);
@@ -1472,11 +1482,46 @@ describe('plan in a real repository', () => {
     expect(resumed).toMatchObject({ code: 0 });
     expect(resumed.out).toMatch(/^decision=resume$/m);
     expect(resumed.out).toContain(git('rev-parse', 'HEAD'));
+    expect(resumed.out).toMatch(/^Pending release: 2\.1\.1 /m);
+    expect(JSON.parse(plan('--json').out)).toMatchObject({ version: '2.1.1', channel: 'latest' });
+    expect(plan('--confirm').out).toMatch(/^decision=confirm$/m);
     commit('src/a.ts', 'b', 'fix: b');
     git('push', '-q', 'origin', 'main');
     const held = plan();
     expect(held).toMatchObject({ code: 3 });
     expect(held.out).toMatch(/^decision_reason=unreleased-candidate$/m);
+    const superseded = plan('--supersede');
+    expect(superseded).toMatchObject({ code: 0 });
+    expect(superseded.out).toMatch(/2\.1\.1 → 2\.1\.2/);
+  });
+
+  it('refuses unmerged work, but resumes a bump that is not on main yet', () => {
+    const { commit, bump, git, plan } = repo();
+    commit('src/b.ts', 'b', 'feat: unreviewed');
+    expect(plan()).toMatchObject({ code: 1 });
+    expect(plan().out).toContain('[unmerged-commits]');
+    git('checkout', '-q', '-b', 'release/v2.1.1', 'origin/main');
+    bump('2.1.1');
+    expect(plan().out).toMatch(/^decision=resume$/m);
+  });
+
+  it('promoting to stable re-checks breaking changes that shipped in the prerelease', () => {
+    const { commit, bump, git, plan } = repo();
+    commit('src/a.ts', 'b', 'feat!: break');
+    bump('2.2.0-next.1');
+    git('tag', 'v2.2.0-next.1');
+    commit('src/a.ts', 'c', 'fix: c');
+    git('push', '-q', 'origin', 'main', 'v2.2.0-next.1');
+    const held = plan('--arg', 'stable');
+    expect(held).toMatchObject({ code: 3 });
+    expect(held.out).toMatch(/^decision_reason=breaking-below-major$/m);
+    expect(held.out).toContain('feat!: break');
+  });
+
+  it('refuses a base tag that exists only locally', () => {
+    const { git, plan } = repo();
+    git('tag', 'v2.1.1');
+    expect(plan('--arg', 'minor').out).toContain('exists only locally');
   });
 
   it('holds when the proposed version already has a remote tag or release branch', () => {

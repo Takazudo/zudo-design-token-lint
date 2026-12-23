@@ -38,7 +38,8 @@ dispatch. The answer authorizes everything after it. There is no second prompt.
 | `no-package-changes`   | nothing that npm consumers receive has changed (docs, tests, tooling or `devDependencies` only)                                       | an explicit level, such as `patch`                                |
 
 The user's answer to a hold is also the confirmation, even with `--confirm`: apply it and continue. If
-the answer changes the version, run `plan` again with that level and without `--confirm`.
+the answer changes the version, run `plan` again with that level and without `--confirm`. When the user
+chooses a new version over an untagged bump, add `--supersede`; the other holds still apply.
 
 After Step 2, only these stop the flow:
 
@@ -132,7 +133,7 @@ git ls-remote origin "refs/tags/v$CUR" 'refs/heads/release/v*'
 ```
 
 Work from an up-to-date `main`. `plan` refuses a shallow, stale or tagless checkout, because it could
-miss commits.
+miss commits, and a checkout with unmerged commits, because they would be released with the bump.
 
 - **Dirty tree** → stop. Ask the user to commit, stash or discard first.
 - **Tag `v$CUR` exists** → continue to Step 2 for a new version. To finish an interrupted publish of
@@ -141,7 +142,7 @@ miss commits.
   - nothing after it → `decision=resume`: continue at Step 5 if it is not on `main` yet, otherwise
     select the candidate (end of Step 5) and go to Step 6;
   - newer commits on top → `decision=hold`: release that exact commit (`candidate --sha <sha>`), or
-    cut a fresh version that includes them.
+    cut a fresh version that includes them (`plan --supersede`).
 - **An open `release/v<version>` PR from an interrupted run** → if `main` has not moved since it was
   opened, continue it at Step 5b. Otherwise it is an `unreleased-candidate` hold.
 - **Published on npm but no GitHub Release** (check with
@@ -185,8 +186,8 @@ Print the proposal for the user and follow the decision as described in
 | `next major/minor/patch` | `2.0.0-next.1` / `1.2.0-next.1` / `1.1.1-next.1` | same (restart)                                                 |
 | `stable`                 | **error** (already stable)                       | `1.1.0` (literal strip)                                        |
 
-The base tag for a no-argument promotion from a prerelease is the last **stable** tag. For
-everything else it is the newest allowed tag.
+The base tag is the last **stable** tag when a prerelease becomes a stable version, so the proposal
+and changelog cover everything since then. For everything else it is the newest allowed tag.
 
 ## Step 3 — Bump + bilingual changelog
 

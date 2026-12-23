@@ -210,9 +210,10 @@ function planState(ctx, { current, next, base, allowed }) {
   const nextTag = `refs/tags/v${next}`;
   const nextBranch = `refs/heads/release/v${next}`;
   const mainRef = `refs/heads/${RELEASE_BRANCH}`;
+  const baseTag = `refs/tags/${base ?? `v${current}`}`;
   const remote = Object.fromEntries(
     ctx
-      .git('ls-remote', 'origin', mainRef, curTag, nextTag, nextBranch)
+      .git('ls-remote', 'origin', mainRef, curTag, baseTag, nextTag, nextBranch)
       .split('\n')
       .filter(Boolean)
       .map((l) => l.split('\t').reverse()),
@@ -227,11 +228,25 @@ function planState(ctx, { current, next, base, allowed }) {
   if (remote[curTag] && !allowed.includes(`v${current}`)) {
     throw new ReleaseError('incomplete-checkout', `v${current} is missing locally; ${refresh}`);
   }
+  if (base && !remote[baseTag]) {
+    throw new ReleaseError(
+      'incomplete-checkout',
+      `the base tag ${base} exists only locally, so the range would hide commits; push or delete it first`,
+    );
+  }
   if (!remote[mainRef]) throw new ReleaseError('git', `origin has no ${RELEASE_BRANCH} branch`);
   if (ctx.run('git', ['merge-base', '--is-ancestor', remote[mainRef], 'HEAD']).code !== 0) {
     throw new ReleaseError(
       'stale-checkout',
       `HEAD does not contain origin/${RELEASE_BRANCH} ${remote[mainRef]}; update the checkout first`,
+    );
+  }
+  // Only merged work is released; the one exception is a pending bump commit itself.
+  const unmerged = Number(ctx.git('rev-list', '--count', `${remote[mainRef]}..HEAD`));
+  if (unmerged > (remote[curTag] ? 0 : 1)) {
+    throw new ReleaseError(
+      'unmerged-commits',
+      `HEAD has ${unmerged} commit(s) that are not on origin/${RELEASE_BRANCH}; release from ${RELEASE_BRANCH}`,
     );
   }
   let bump = null;
@@ -985,17 +1000,20 @@ const commands = {
   // Non-mutating: compute the next version and categorized changes, and decide
   // whether the release may continue without asking (exit 0) or not (exit 3).
   plan(ctx, { flags, pos }) {
-    const unknown = Object.keys(flags).filter((k) => !['arg', 'confirm', 'json'].includes(k));
-    if (unknown.length || pos.length || !['true', undefined].includes(flags.confirm)) {
+    const unknown = Object.keys(flags).filter(
+      (k) => !['arg', 'confirm', 'supersede', 'json'].includes(k),
+    );
+    const switches = [flags.confirm, flags.supersede, flags.json];
+    if (unknown.length || pos.length || !switches.every((v) => v === undefined || v === 'true')) {
       throw new ReleaseError(
         'usage',
-        'plan takes only --arg "<level>", --confirm and --json. Pass the level with --arg, and --confirm on its own at the end',
+        'plan takes only --arg "<level>", --confirm, --supersede and --json. Pass the level with --arg; the others take no value',
       );
     }
     const confirm = flags.confirm === 'true';
     const pkg = readPackageJson(ctx);
     const current = pkg.version;
-    const arg = flags.arg ?? '';
+    const arg = (flags.arg ?? '').trim().replace(/\s+/g, ' ');
     // Sort semantically: git's v:refname order puts vX.Y.Z-next.N above vX.Y.Z.
     const allowed = ctx
       .git('tag', '-l', 'v*')
@@ -1015,7 +1033,7 @@ const commands = {
         const [hash, subject, body = ''] = s.split('\u001f');
         return { hash, subject, body };
       });
-    const next = computeNextVersion({
+    let next = computeNextVersion({
       current,
       arg,
       commits,
@@ -1029,8 +1047,11 @@ const commands = {
       commits,
       lastStable: stableTags[0]?.slice(1) ?? null,
       confirm,
+      supersede: flags.supersede === 'true',
       ...state,
     });
+    const resuming = verdict.decision === 'resume' || verdict.reason === 'resume';
+    if (resuming) next = { version: current, level: 'resume', channel: channelFor(current) };
     const exit = ['proceed', 'resume'].includes(verdict.decision) ? 0 : EXIT_WAIT;
     if (flags.json) {
       ctx.out(JSON.stringify({ current, base, ...next, ...verdict, commits }, null, 2));
@@ -1052,7 +1073,9 @@ const commands = {
       );
     }
     lines.push(
-      `Proposed bump: ${current} → ${next.version} (${next.level}, dist-tag ${next.channel}, base ${base ?? '(none)'})`,
+      resuming
+        ? `Pending release: ${current} (dist-tag ${next.channel}, base ${base ?? '(none)'})`
+        : `Proposed bump: ${current} → ${next.version} (${next.level}, dist-tag ${next.channel}, base ${base ?? '(none)'})`,
     );
     for (const k of Object.keys(groups)) {
       if (groups[k].length) lines.push('', `${titles[k]}:`, ...groups[k]);
@@ -1234,9 +1257,10 @@ const commands = {
 
   help(ctx) {
     ctx.out(`usage: node scripts/release/cli.mjs <command> [--flags]
-  plan [--arg "<major|minor|patch|next [level]|stable>"] [--confirm] [--json]
+  plan [--arg "<major|minor|patch|next [level]|stable>"] [--confirm] [--supersede] [--json]
       non-mutating proposal + decision. Exit 0: decision=proceed|resume, continue without asking.
       Exit 3: decision=confirm (--confirm was given) or hold; change nothing until answered.
+      --supersede: the user chose a new version over an untagged bump.
   preflight [--repo owner/name] [--github-mcp yes|no]               capability report (read-only)
   candidate [--sha S] [--version V] [--request-id ID] [--fetch false] fixed release SHA + dispatch inputs (read-only)
   start --sha S --version V --repo R --ref REF [--dry-run] [--request-id ID]   release.yml entry
