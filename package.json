@@ -60,7 +60,7 @@
     "glob": "^14.0.9"
   },
   "devDependencies": {
-    "@takazudo/mdx-formatter": "1.3.3",
+    "@takazudo/mdx-formatter": "1.3.4",
     "@types/node": "^25.9.13",
     "@vitest/coverage-v8": "^4.1.12",
     "prettier": "^3.10.3",
