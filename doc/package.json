@@ -19,7 +19,6 @@
     "b4push": "bash scripts/run-b4push.sh"
   },
   "dependencies": {
-    "@shikijs/transformers": "^4.6.1",
     "@takazudo/zdtp": "0.11.3",
     "@takazudo/zfb": "10.0.1",
     "@takazudo/zfb-adapter-cloudflare": "10.0.1",
@@ -29,24 +28,16 @@
     "@takazudo/zudo-doc-history-server": "^19.1.1",
     "clsx": "^2.1.1",
     "diff": "^8.0.4",
-    "gray-matter": "^4.0.3",
     "katex": "^0.19.1",
-    "mermaid": "^11.17.2",
-    "minisearch": "^7.2.0",
-    "remark-cjk-friendly": "^2.3.5",
-    "remark-directive": "^3.0.1",
-    "shiki": "^4.6.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "cf": "1.2.0",
+    "cf": "1.3.0",
     "create-zudo-doc": "^19.1.1",
-    "html-validate": "^10.17.1",
-    "pagefind": "^1.6.0",
+    "html-validate": "^11.30.0",
     "sharp": "^0.35.6",
-    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "wrangler": "4.176.1"
+    "wrangler": "4.176.2"
   }
 }
