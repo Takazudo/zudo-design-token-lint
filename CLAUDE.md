@@ -28,7 +28,7 @@ zudo-design-token-lint/
 ├── RELEASING.md                  # Canonical release procedure (Claude + Codex entry points)
 ├── AGENTS.md                     # Codex/agent pointer to CLAUDE.md + RELEASING.md
 ├── scripts/release/              # Release CLI + policy (cli.mjs, lib.mjs, registry.mjs) + tests
-├── .agents/skills/make-release/  # Codex repository skill → RELEASING.md
+├── .agents/skills/               # Codex skills: l-make-release (symlink to .claude/), make-release (alias)
 ├── LICENSE
 ├── pnpm-workspace.yaml           # workspace: ["doc"]; allowBuilds, overrides, hoist/trust policy
 ├── mise.toml                     # Node.js + pnpm versions (single source of truth)
@@ -118,7 +118,7 @@ Workflows in `.github/workflows/`:
 - `publish.yml` — publish the npm package on an exact release tag (`vX.Y.Z` / `vX.Y.Z-next.N`) via npm OIDC trusted publishing (no npm token), then clean up a stale `next` and finalize the GitHub Release
 - `release.yml` — manual, dry-run-by-default release initiation (admits, tags and dispatches `publish.yml`)
 
-**Publishing**: follow [`RELEASING.md`](./RELEASING.md), the single canonical procedure for humans, Claude Code (`/l-make-release`) and Codex (`.agents/skills/make-release/`). Release logic is in `scripts/release/` (tests: `scripts/release/release.test.mjs`). No `NPM_TOKEN` is used; never add one.
+**Publishing**: follow [`RELEASING.md`](./RELEASING.md), the single canonical procedure for humans, Claude Code and Codex (`/l-make-release`, shared through a symlink in `.agents/skills/`). A release request runs to the verified publish without routine confirmations; `--confirm` stops once at the version proposal. Release logic is in `scripts/release/` (tests: `scripts/release/release.test.mjs`). No `NPM_TOKEN` is used; never add one.
 
 ## Dogfooding
 

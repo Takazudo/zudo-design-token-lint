@@ -1,5 +1,9 @@
-import { resolve as resolvePath } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   PACKAGE_NAME,
   ReleaseError,
@@ -9,7 +13,9 @@ import {
   compareVersions,
   computeNextVersion,
   decideNextCleanup,
+  decideRelease,
   extractReleaseNotes,
+  hasPackageChanges,
   planFinalization,
   planPublishTag,
   selectCiRun,
@@ -750,29 +756,26 @@ describe('review fixes', () => {
   });
 
   it('plan sorts tags semantically (a stable tag outranks its own -next prerelease)', async () => {
+    const planGit = (tags) => (cmd, args) => {
+      const stdout = {
+        tag: tags,
+        'ls-remote': `${SHA}\trefs/heads/main\n${SHA}\trefs/tags/v2.2.0\n`,
+        show: JSON.stringify(pkg('2.2.0')),
+      }[args[0]];
+      return { code: 0, stdout: stdout ?? '', stderr: '' };
+    };
     const f = fakeDeps({
       files: { 'package.json': JSON.stringify(pkg('2.2.0')) },
-      exec: (cmd, args) => {
-        if (args[0] === 'tag')
-          return {
-            code: 0,
-            stdout: 'v2.1.0\nv2.2.0-next.1\nv2.2.0\nv2.10.0-rc.1\nvbogus\n',
-            stderr: '',
-          };
-        if (args[0] === 'log') return { code: 0, stdout: '', stderr: '' };
-        return { code: 0, stdout: '', stderr: '' };
-      },
+      exec: planGit('v2.1.0\nv2.2.0-next.1\nv2.2.0\nv2.10.0-rc.1\nvbogus\n'),
     });
     expect(await main(['plan', '--arg', 'patch'], f.deps)).toBe(0);
     expect(f.calls.find((c) => c[1] === 'log')[2]).toBe('v2.10.0-rc.1..HEAD');
     const g = fakeDeps({
       files: { 'package.json': JSON.stringify(pkg('2.2.0')) },
-      exec: (cmd, args) =>
-        args[0] === 'tag'
-          ? { code: 0, stdout: 'v2.2.0-next.1\nv2.2.0\nv2.1.0\n', stderr: '' }
-          : { code: 0, stdout: '', stderr: '' },
+      exec: planGit('v2.2.0-next.1\nv2.2.0\nv2.1.0\n'),
     });
-    expect(await main(['plan'], g.deps)).toBe(0);
+    expect(await main(['plan'], g.deps)).toBe(3);
+    expect(g.outputs.decision_reason).toBe('no-package-changes');
     expect(g.calls.find((c) => c[1] === 'log')[2]).toBe('v2.2.0..HEAD');
   });
 
@@ -1265,6 +1268,19 @@ describe('Cloud release path: fixed candidate, resume, diagnostics', () => {
       expect(text.split('run monitoring')[1]).not.toMatch(/run_workflow/);
     });
 
+    it('gh auth status fails but the API reports write (proxied credential) → gh dispatch', async () => {
+      const f = fakeDeps({ exec: exec({ gh: 'loggedout', perms: { push: true } }) });
+      expect(await main(['preflight', '--github-mcp', 'no'], f.deps)).toBe(0);
+      expect(f.outputs).toMatchObject({ initiation: 'gh', monitoring: 'gh' });
+      expect(f.lines.join('\n')).toMatch(/yes +gh CLI authenticated — the API accepts/);
+    });
+
+    it('gh reports read-only permissions → a real "no", handed off instead of tried', async () => {
+      const f = fakeDeps({ exec: exec({ gh: 'loggedout', perms: { push: false, pull: true } }) });
+      expect(await main(['preflight', '--github-mcp', 'no'], f.deps)).toBe(0);
+      expect(f.outputs.initiation).toBe('manual');
+    });
+
     it('authenticated gh with write → gh dispatch', async () => {
       const f = fakeDeps({ exec: exec({ gh: 'auth', perms: { push: true } }) });
       expect(await main(['preflight'], f.deps)).toBe(0);
@@ -1298,5 +1314,228 @@ describe('release workflow invariants', () => {
     expect(src).toMatch(/CONTROL_SHA: \$\{\{ github\.workflow_sha \}\}/);
     expect(src).not.toMatch(/id-token|NPM_TOKEN|npm publish/);
     expect(src).toMatch(/if: \$\{\{ !inputs\.dry_run \}\}/);
+  });
+});
+
+// ── Autonomous by default, --confirm opt-in (issue #225) ─────────────────────
+describe('release decision', () => {
+  const c = (subject, body = '') => ({ subject, body });
+  const decide = ({ current = '2.1.0', arg = '', commits = [c('fix: x')], ...rest } = {}) => {
+    const lastStable = rest.lastStable ?? '2.1.0';
+    const next = computeNextVersion({ current, arg, commits, lastStable });
+    return decideRelease({ current, arg, next, commits, lastStable, currentTagged: true, ...rest });
+  };
+
+  it.each([
+    ['patch judged from the commits', {}],
+    ['minor judged from the commits', { commits: [c('feat: x')] }],
+    ['explicit minor', { arg: 'minor' }],
+    ['explicit major', { arg: 'major', commits: [c('feat!: x')] }],
+    ['explicit next', { arg: 'next' }],
+    ['explicit next major', { arg: 'next major', commits: [c('feat!: x')] }],
+    ['next on a chosen major line', { current: '3.0.0-next.1', arg: 'next' }],
+    ['stable on a chosen major line', { current: '3.0.0-next.1', arg: 'stable' }],
+    ['promotion of a minor prerelease', { current: '2.2.0-next.1', packageChanged: false }],
+    ['explicit patch without package changes', { arg: 'patch', packageChanged: false }],
+  ])('%s: proceeds, and --confirm waits instead', (_, opts) => {
+    expect(decide(opts).decision).toBe('proceed');
+    expect(decide({ ...opts, confirm: true }).decision).toBe('confirm');
+  });
+
+  it.each([
+    ['major judged from the commits', 'major', { commits: [c('fix: x', 'BREAKING CHANGE: y')] }],
+    ['next that turns out major', 'major', { arg: 'next', commits: [c('feat!: x')] }],
+    ['no-argument promotion to a major', 'major', { current: '3.0.0-next.1' }],
+    [
+      'explicit minor over a breaking commit',
+      'breaking-below-major',
+      { arg: 'minor', commits: [c('feat!: x')] },
+    ],
+    [
+      'next continuing a minor line over a breaking commit',
+      'breaking-below-major',
+      { current: '2.2.0-next.1', arg: 'next', commits: [c('feat!: x')] },
+    ],
+    ['nothing published changed', 'no-package-changes', { packageChanged: false }],
+    [
+      'version already tagged elsewhere',
+      'unreleased-candidate',
+      { collisions: ['refs/tags/v2.1.1'] },
+    ],
+  ])('%s: holds, with or without --confirm', (_, reason, opts) => {
+    expect(decide(opts)).toMatchObject({ decision: 'hold', reason });
+    expect(decide({ ...opts, confirm: true })).toMatchObject({ decision: 'hold', reason });
+  });
+
+  it('an untagged bump resumes only when it is unambiguous', () => {
+    const untagged = { currentTagged: false, bump: { sha: SHA, commitsAfter: 0 } };
+    expect(decide(untagged).decision).toBe('resume');
+    expect(decide({ ...untagged, confirm: true }).decision).toBe('confirm');
+    for (const opts of [
+      { ...untagged, bump: { sha: SHA, commitsAfter: 2 } },
+      { ...untagged, bump: null },
+      { ...untagged, arg: 'minor' },
+    ]) {
+      expect(decide(opts)).toMatchObject({ decision: 'hold', reason: 'unreleased-candidate' });
+    }
+  });
+
+  it('package changes: only what reaches npm consumers counts', () => {
+    const base = { ...pkg('2.1.0'), dependencies: { glob: '1' }, devDependencies: { a: '1' } };
+    const changed = (files, head = base) =>
+      hasPackageChanges({ files, basePackage: base, headPackage: head });
+    expect(changed([])).toBe(false);
+    expect(changed(['src/rules.test.ts', 'src/test-utils.ts'])).toBe(false);
+    expect(changed(['package.json'], { ...base, devDependencies: { a: '2' } })).toBe(false);
+    expect(changed(['package.json'], { ...base, dependencies: { glob: '2' } })).toBe(true);
+    expect(changed(['src/rules.ts'])).toBe(true);
+    expect(changed(['README.md'])).toBe(true);
+  });
+});
+
+describe('plan in a real repository', () => {
+  const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'zdtl-plan-')));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  let n = 0;
+
+  // A clone of a bare origin with v2.1.0 released and one fix after it.
+  function repo() {
+    const dir = join(root, String(n++));
+    const git = (...args) => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    const commit = (file, text, message) => {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), text);
+      git('add', file);
+      git('commit', '-q', '--no-verify', '--no-gpg-sign', '-m', message);
+    };
+    const bump = (version) =>
+      commit('package.json', JSON.stringify(pkg(version), null, 2), `chore: bump to v${version}`);
+    const plan = (...args) => {
+      const before = git('ls-remote', 'origin') + git('show-ref') + git('status', '--porcelain');
+      const r = spawnSync(process.execPath, [CLI, 'plan', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_ACTIONS: '' },
+      });
+      const after = git('ls-remote', 'origin') + git('show-ref') + git('status', '--porcelain');
+      expect(after, 'plan must not write').toBe(before);
+      return { code: r.status, out: r.stdout + r.stderr };
+    };
+    mkdirSync(dir);
+    git('init', '-q', '-b', 'main');
+    git('init', '-q', '--bare', '-b', 'main', `${dir}.git`);
+    git('remote', 'add', 'origin', `${dir}.git`);
+    bump('2.1.0');
+    git('tag', 'v2.1.0');
+    commit('src/a.ts', 'a', 'fix: a');
+    git('push', '-q', 'origin', 'main', 'v2.1.0');
+    return { dir, git, commit, bump, plan };
+  }
+
+  it('proceeds by default (exit 0) and waits with --confirm (exit 3)', () => {
+    const { plan } = repo();
+    const auto = plan();
+    expect(auto).toMatchObject({ code: 0 });
+    expect(auto.out).toMatch(/2\.1\.0 → 2\.1\.1/);
+    expect(auto.out).toMatch(/^decision=proceed$/m);
+    const asked = plan('--confirm');
+    expect(asked).toMatchObject({ code: 3 });
+    expect(asked.out).toMatch(/2\.1\.0 → 2\.1\.1/);
+    expect(asked.out).toMatch(/^decision=confirm$/m);
+    const json = plan('--json');
+    expect(JSON.parse(json.out)).toMatchObject({ version: '2.1.1', decision: 'proceed' });
+  });
+
+  it('refuses a mistyped or misplaced --confirm instead of releasing without it', () => {
+    const { plan } = repo();
+    expect(plan('--confrim').code).toBe(2);
+    expect(plan('--confirm', 'minor').code).toBe(2);
+    expect(plan('minor').code).toBe(2);
+  });
+
+  it('resumes a bump merged by PR; holds once newer commits follow it', () => {
+    const { git, bump, commit, plan } = repo();
+    git('checkout', '-q', '-b', 'release/v2.1.1');
+    bump('2.1.1');
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', '--no-gpg-sign', '-m', 'Merge release', 'release/v2.1.1');
+    git('push', '-q', 'origin', 'main');
+    const resumed = plan();
+    expect(resumed).toMatchObject({ code: 0 });
+    expect(resumed.out).toMatch(/^decision=resume$/m);
+    expect(resumed.out).toContain(git('rev-parse', 'HEAD'));
+    commit('src/a.ts', 'b', 'fix: b');
+    git('push', '-q', 'origin', 'main');
+    const held = plan();
+    expect(held).toMatchObject({ code: 3 });
+    expect(held.out).toMatch(/^decision_reason=unreleased-candidate$/m);
+  });
+
+  it('holds when the proposed version already has a remote tag or release branch', () => {
+    for (const ref of ['refs/tags/v2.1.1', 'refs/heads/release/v2.1.1']) {
+      const { git, plan } = repo();
+      git('push', '-q', 'origin', `HEAD:${ref}`);
+      const held = plan();
+      expect(held).toMatchObject({ code: 3 });
+      expect(held.out).toContain(ref);
+    }
+  });
+
+  it('fails instead of judging from an incomplete or stale checkout', () => {
+    const missingTag = repo();
+    missingTag.git('tag', '-d', 'v2.1.0');
+    expect(missingTag.plan()).toMatchObject({ code: 1 });
+    expect(missingTag.plan().out).toContain('[incomplete-checkout]');
+
+    const stale = repo();
+    stale.commit('src/b.ts', 'b', 'feat!: b');
+    stale.git('push', '-q', 'origin', 'main');
+    stale.git('checkout', '-q', 'HEAD~1');
+    expect(stale.plan().out).toContain('[stale-checkout]');
+
+    const offline = repo();
+    offline.git('remote', 'set-url', 'origin', join(offline.dir, 'missing'));
+    offline.git('remote', 'add', 'other', `${offline.dir}.git`);
+    const r = spawnSync(process.execPath, [CLI, 'plan'], { cwd: offline.dir, encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stdout + r.stderr).toContain('[git]');
+  });
+});
+
+describe('release entry points', () => {
+  const at = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
+  const read = (p) => readFileSync(at(p), 'utf8');
+  const claude = '.claude/skills/l-make-release/SKILL.md';
+  const codex = '.agents/skills/l-make-release/SKILL.md';
+
+  it('Codex l-make-release is the Claude skill itself (symlink, no copy)', () => {
+    expect(realpathSync(at(codex))).toBe(realpathSync(at(claude)));
+    expect(read(claude)).toMatch(/^name: l-make-release$/m);
+  });
+
+  it('make-release is only an alias, and every entry point defers to RELEASING.md', () => {
+    const alias = read('.agents/skills/make-release/SKILL.md');
+    expect(alias).toMatch(/^name: make-release$/m);
+    expect(alias).toContain('../l-make-release/SKILL.md');
+    expect(alias).not.toMatch(/cli\.mjs|release\.yml|publish\.yml/);
+    expect(read(claude)).toContain('RELEASING.md');
+  });
+
+  it('skill, procedure and CLI help agree on --confirm and the decisions', async () => {
+    const f = fakeDeps();
+    await main(['help'], f.deps);
+    for (const text of [read(claude), read('RELEASING.md'), f.lines.join('\n')]) {
+      expect(text).toContain('--confirm');
+      for (const d of ['proceed', 'resume', 'confirm', 'hold']) expect(text).toMatch(d);
+    }
+    expect(read('RELEASING.md')).not.toMatch(/one human gate|wait for confirmation/i);
   });
 });

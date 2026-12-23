@@ -1,8 +1,9 @@
 # Releasing `@takazudo/zudo-design-token-lint`
 
-This is the **single canonical release procedure**. It is the same for a human, local Claude Code
-(`.claude/skills/l-make-release/`) and Codex, local or Cloud (`.agents/skills/make-release/`).
-Those skills are thin entry points into this file.
+This is the **single canonical release procedure**, for a human, Claude Code and Codex, local or
+Cloud. The agent entry point is the `l-make-release` skill: `.claude/skills/l-make-release/`, which
+Codex finds through the symlink `.agents/skills/l-make-release`. `.agents/skills/make-release/` is an
+alias for it. The skill only points here.
 
 The procedure needs nothing outside this repository: no personal/global skills, no fixed local
 paths, no npm login, no npm token. Deterministic logic lives in `scripts/release/cli.mjs`
@@ -10,16 +11,44 @@ paths, no npm login, no npm token. Deterministic logic lives in `scripts/release
 Actions** (`.github/workflows/publish.yml`, `.github/workflows/release.yml`), not just written down
 here.
 
-## Authority: one human gate
+## Authority: autonomous by default, `--confirm` opt-in
 
-- Steps 1–2 are read-only.
-- The **Step 2 proposal** (current → new version, plus the categorized changes) is the only
-  confirmation. Confirming it authorizes the whole flow through npm publish and the GitHub Release.
-  Do not add a second "push the tag now?" prompt.
-- After that, only these can stop the flow:
-  - a local build or test failure (Step 4);
-  - CI failing on the release commit (Step 6);
-  - a refusal or failure in Actions (Step 8).
+Asking for a release (`/l-make-release`, or the same request in words) authorizes that one release
+from version judgment to the verified npm publish and GitHub Release. Do not stop to ask about an
+ordinary version, the release PR, the tag, the dispatch or the publish. Print the proposal so that it
+can be seen, then go on.
+
+`plan` (Step 2) makes the decision before anything is changed:
+
+| `decision=` | Exit | When                                                                      | What to do                                                   |
+| ----------- | ---- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `proceed`   | 0    | an ordinary release                                                       | print the proposal and continue with Step 3                  |
+| `resume`    | 0    | the bump is committed, untagged and the newest commit (Step 1)            | continue that release                                        |
+| `confirm`   | 3    | `--confirm` was given and nothing is held                                 | show the proposal and wait for the user, once, then continue |
+| `hold`      | 3    | a person has to decide first (reasons below), with or without `--confirm` | ask that one question; change nothing before the answer      |
+
+`--confirm` stops only here: before the version bump, so before any commit, push, PR, tag or
+dispatch. The answer authorizes everything after it. There is no second prompt.
+
+| `decision_reason=`     | Why it holds                                                                                                                          | Resolved without asking by                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `major`                | the version would be a major that nobody asked for                                                                                    | `major`, `next major`, or `stable` / `next` on a major prerelease |
+| `breaking-below-major` | the range has breaking commits, but the chosen version is not a major                                                                 | `major`                                                           |
+| `unreleased-candidate` | an untagged bump has newer commits or a different level was asked for, or the proposed version already has a tag or `release/` branch | —                                                                 |
+| `no-package-changes`   | nothing that npm consumers receive has changed (docs, tests, tooling or `devDependencies` only)                                       | an explicit level, such as `patch`                                |
+
+The user's answer to a hold is also the confirmation, even with `--confirm`: apply it and continue. If
+the answer changes the version, run `plan` again with that level and without `--confirm`.
+
+After Step 2, only these stop the flow:
+
+- a missing capability (Step 0);
+- a local build or test failure (Step 4);
+- CI failing on the release commit (Step 6);
+- a refusal or failure in Actions (Steps 7 and 8).
+
+Report the exact blocker. A tooling or documentation change is never a reason to cut a release.
+
 - Never run `npm publish`, `npm dist-tag` or `gh release create` yourself. Publishing, dist-tag
   maintenance and the GitHub Release are done only by `publish.yml`.
 
@@ -90,36 +119,43 @@ successful clone does **not** imply push, tag or dispatch rights.
 
 Agent and Cloud sessions **never push tags**: `release.yml` creates the tag. Never add a personal
 access token, and never bypass branch or tag protection to make a step work. If a capability is
-missing, stop at that step and report exactly which one, with the manual alternative.
+missing, stop at that step and report exactly which one, with the manual alternative. `unknown` or
+`gh-unverified` is not a refusal: try the next read-only or dry-run step to find out. A repeated
+owner check or a specially prepared environment is not part of a release.
 
 ## Step 1 — Resume detection
 
 ```bash
-git fetch origin --tags
+git fetch origin --tags               # in a shallow clone (Cloud): git fetch --unshallow --tags origin
 CUR=$(node -p "require('./package.json').version")
-git ls-remote --tags origin "refs/tags/v$CUR"
+git ls-remote origin "refs/tags/v$CUR" 'refs/heads/release/v*'
 ```
 
-- **Tag `v$CUR` exists** → the current version is released. Cold start: continue to Step 2. A clean
-  tree is required.
-- **No tag, dirty tree** → stop. Ask the user to commit, stash or discard first.
-- **No tag, clean tree** → the bump is already committed. Find it with
-  `git log -1 --format=%H -S"\"version\": \"$CUR\"" -- package.json`. Offer to **resume at Step 6**
-  with that commit; this confirmation replaces the Step 2 gate. If later commits sit on top of it,
-  let the user choose:
-  - release that exact commit, or
-  - cut a fresh bump that includes the newer commits.
+Work from an up-to-date `main`. `plan` refuses a shallow, stale or tagless checkout, because it could
+miss commits.
+
+- **Dirty tree** → stop. Ask the user to commit, stash or discard first.
+- **Tag `v$CUR` exists** → continue to Step 2 for a new version. To finish an interrupted publish of
+  `v$CUR` instead (`registry-state` says `absent`), use [Recovery](#recovery).
+- **No tag** → the bump is already committed. `plan` finds the commit:
+  - nothing after it → `decision=resume`: continue at Step 5 if it is not on `main` yet, otherwise
+    select the candidate (end of Step 5) and go to Step 6;
+  - newer commits on top → `decision=hold`: release that exact commit (`candidate --sha <sha>`), or
+    cut a fresh version that includes them.
+- **An open `release/v<version>` PR from an interrupted run** → if `main` has not moved since it was
+  opened, continue it at Step 5b. Otherwise it is an `unreleased-candidate` hold.
 - **Published on npm but no GitHub Release** (check with
   `node scripts/release/cli.mjs registry-state --version "$CUR"` plus `gh release view "v$CUR"`, or
   the Releases page) → this is not a new release. Use [Recovery](#recovery).
 - `node scripts/release/cli.mjs candidate` summarizes all of this read-only: it reports `new` or
   `resume`, the SHA, the registry state and CI.
 
-## Step 2 — Propose the version (THE GATE, non-mutating)
+## Step 2 — Propose the version and decide (non-mutating)
 
 ```bash
 node scripts/release/cli.mjs plan                 # no argument: commit-judged, stable
 node scripts/release/cli.mjs plan --arg "next"    # or: major | minor | patch | next [level] | stable
+node scripts/release/cli.mjs plan --confirm       # any of the above: stop once for approval
 ```
 
 The helper does the following:
@@ -129,10 +165,11 @@ The helper does the following:
 - categorizes the commits;
 - computes the version under the policy below;
 - checks that it is strictly greater than the current version;
-- prints the proposal.
+- reads the remote tags, `main` and `release/` branch (it changes nothing);
+- prints the proposal and `decision=`.
 
-If the range has no `feat:` or breaking commits, it prints an explicit callout: confirm that a
-patch release is really intended. Show the proposal to the user and **wait for confirmation**.
+Print the proposal for the user and follow the decision as described in
+[Authority](#authority-autonomous-by-default---confirm-opt-in). `--json` prints the same as JSON.
 
 **Stable-by-default:**
 
@@ -187,7 +224,8 @@ files, and `doc/zfb.config.ts` if Step 3.3 changed it.
 
 - **5a. Direct (push permitted):** `git push origin main`.
 - **5b. PR (no direct push):** push branch `release/v<version>` (never reuse a branch name) and open a
-  PR to `main`. Merge it with a regular merge once its checks are green.
+  PR to `main`. Merge it with a regular merge once its checks are green. Its approval, if branch
+  protection requires one, is a real gate; do not add one of your own.
 
 Then fix the candidate: the exact commit that will be released.
 
@@ -395,32 +433,30 @@ Actions and enter:
 | Environment          | _(empty — the jobs use no environment)_        |
 | Permissions          | **direct publishing** + **Allow npm dist-tag** |
 
-npm expires a new trusted-publisher configuration that has not published within 2 days. Configure
-it right before a real release.
+Publishing access is "Require two-factor authentication and disallow bypass 2fa tokens". Both
+settings were confirmed on 2026-12-23, and fresh OIDC publishes have succeeded since v2.1.3. The
+repository has no `NPM_TOKEN` secret. This is one-time setup: a release does not re-check or change
+it. If the publisher ever has to be created again, do it right before a real release, because npm
+expires a new configuration that has not published within 2 days.
 
-Once a real OIDC publish has succeeded:
-
-1. delete the GitHub `NPM_TOKEN` secret;
-2. revoke the old npm write tokens;
-3. set Publishing access to "Require two-factor authentication and disallow tokens".
-
-The live cutover is tracked in issue #192.
+Dist-tag permission is configured but not yet proven: every cleanup so far was a no-op. The first
+stable release that finds a stale `next` proves it when cleanup reports `removed`. Record that run on
+issue #192. Do not create a prerelease just for this.
 
 ## Cloud sessions (Claude Code / Codex)
 
-Environment setup (owner, once):
+Any session that has this repository through the product's normal GitHub connection will do. There is
+no dedicated release environment and no acceptance run before a release. What it needs:
 
-- repository `Takazudo/zudo-design-token-lint`;
-- install script `mise install && pnpm install --frozen-lockfile`;
-- internet access for at least `registry.npmjs.org`, `github.com`, `api.github.com`;
-- GitHub access for the account running the task, through the product's GitHub connection. A `gh`
-  login is optional. Add a GitHub credential only if the owner decides to; the procedure does not
-  require a PAT.
+- the Node.js and pnpm versions from `mise.toml`. The package checks also pass on Node 24, but
+  `pnpm build:doc` needs Node 26.15 or newer;
+- internet access to `registry.npmjs.org`, `github.com` and `api.github.com`;
+- full history and tags. Cloud checkouts are often shallow (Step 1).
 
-Then run preflight (Step 0). A Cloud session typically has no `gh` login but has GitHub MCP tools:
-it reads runs and dispatches `release.yml` with them (Step 7b), and integrates the release commit
-through a PR (Step 5b). It never pushes a tag. Without dispatch tools it prepares everything up to
-the printed `candidate` inputs and hands the dispatch to the owner.
+Run preflight (Step 0). Depending on the product, the session reaches GitHub through `gh` or through
+GitHub MCP tools: it reads runs and dispatches `release.yml` with them (Step 7b), and integrates the
+release commit through a PR (Step 5b). It never pushes a tag. Without dispatch tools it prepares
+everything up to the printed `candidate` inputs and hands the dispatch to the owner.
 
 A mocked or dry-run success is not a publish. Only a `publish.yml` report row "published now via
 OIDC" is evidence that a release went out.

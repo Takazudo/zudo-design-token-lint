@@ -7,6 +7,7 @@ import { resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PACKAGE_NAME,
+  PACKAGE_PATHS,
   RELEASE_BRANCH,
   ReleaseError,
   admitBranchRef,
@@ -18,7 +19,9 @@ import {
   compareVersions,
   computeNextVersion,
   decideNextCleanup,
+  decideRelease,
   extractReleaseNotes,
+  hasPackageChanges,
   isAllowedVersion,
   isPrerelease,
   needsStableBase,
@@ -35,6 +38,8 @@ export const CHANGELOG_DIR = 'doc/src/content/docs/changelog';
 const CI_WORKFLOW = 'ci.yml';
 const PUBLISH_WORKFLOW = 'publish.yml';
 const START_WORKFLOW = 'release.yml';
+// `plan` exit code when the release must not continue yet (decision confirm | hold).
+const EXIT_WAIT = 3;
 const DEFAULT_REPO = 'Takazudo/zudo-design-token-lint';
 
 export function realDeps() {
@@ -196,6 +201,66 @@ function reportApiFailure(ctx, { action, res, candidate, control, prefix }) {
     ].join('\n'),
   );
   return { status, message };
+}
+
+// Release state that `plan` needs besides the commit range. Reads the remote, so
+// a checkout without tags, history or the newest main cannot give a wrong verdict.
+function planState(ctx, { current, next, base, allowed }) {
+  const curTag = `refs/tags/v${current}`;
+  const nextTag = `refs/tags/v${next}`;
+  const nextBranch = `refs/heads/release/v${next}`;
+  const mainRef = `refs/heads/${RELEASE_BRANCH}`;
+  const remote = Object.fromEntries(
+    ctx
+      .git('ls-remote', 'origin', mainRef, curTag, nextTag, nextBranch)
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => l.split('\t').reverse()),
+  );
+  const refresh = 'run `git fetch origin --tags` (add --unshallow in a shallow clone)';
+  if (ctx.git('rev-parse', '--is-shallow-repository') === 'true') {
+    throw new ReleaseError(
+      'incomplete-checkout',
+      `shallow clone: commits may be missing; ${refresh}`,
+    );
+  }
+  if (remote[curTag] && !allowed.includes(`v${current}`)) {
+    throw new ReleaseError('incomplete-checkout', `v${current} is missing locally; ${refresh}`);
+  }
+  if (!remote[mainRef]) throw new ReleaseError('git', `origin has no ${RELEASE_BRANCH} branch`);
+  if (ctx.run('git', ['merge-base', '--is-ancestor', remote[mainRef], 'HEAD']).code !== 0) {
+    throw new ReleaseError(
+      'stale-checkout',
+      `HEAD does not contain origin/${RELEASE_BRANCH} ${remote[mainRef]}; update the checkout first`,
+    );
+  }
+  let bump = null;
+  if (!remote[curTag]) {
+    // --first-parent -m: a bump merged by PR counts as its merge commit.
+    const sha = ctx.git(
+      ...['log', '--first-parent', '-m', '-1', '--format=%H', `-S"version": "${current}"`],
+      ...['--', 'package.json'],
+    );
+    if (sha) {
+      const after = ctx.git('rev-list', '--count', '--first-parent', `${sha}..HEAD`);
+      bump = { sha, commitsAfter: Number(after) };
+    }
+  }
+  let packageChanged = true;
+  if (base) {
+    const files = ctx.git('diff', '--name-only', base, 'HEAD', '--', ...PACKAGE_PATHS);
+    packageChanged = hasPackageChanges({
+      files: files.split('\n').filter(Boolean),
+      basePackage: JSON.parse(ctx.git('show', `${base}:package.json`)),
+      headPackage: JSON.parse(ctx.git('show', 'HEAD:package.json')),
+    });
+  }
+  return {
+    currentTagged: Boolean(remote[curTag]),
+    bump,
+    collisions: [nextTag, nextBranch].filter((r) => remote[r]),
+    packageChanged,
+  };
 }
 
 function readPackageJson(ctx, file = 'package.json') {
@@ -917,8 +982,17 @@ const commands = {
     return 0;
   },
 
-  // Non-mutating: compute the next version and categorized changes.
-  plan(ctx, { flags }) {
+  // Non-mutating: compute the next version and categorized changes, and decide
+  // whether the release may continue without asking (exit 0) or not (exit 3).
+  plan(ctx, { flags, pos }) {
+    const unknown = Object.keys(flags).filter((k) => !['arg', 'confirm', 'json'].includes(k));
+    if (unknown.length || pos.length || !['true', undefined].includes(flags.confirm)) {
+      throw new ReleaseError(
+        'usage',
+        'plan takes only --arg "<level>", --confirm and --json. Pass the level with --arg, and --confirm on its own at the end',
+      );
+    }
+    const confirm = flags.confirm === 'true';
     const pkg = readPackageJson(ctx);
     const current = pkg.version;
     const arg = flags.arg ?? '';
@@ -947,6 +1021,21 @@ const commands = {
       commits,
       lastStable: stableTags[0]?.slice(1) ?? null,
     });
+    const state = planState(ctx, { current, next: next.version, base, allowed });
+    const verdict = decideRelease({
+      current,
+      arg,
+      next,
+      commits,
+      lastStable: stableTags[0]?.slice(1) ?? null,
+      confirm,
+      ...state,
+    });
+    const exit = ['proceed', 'resume'].includes(verdict.decision) ? 0 : EXIT_WAIT;
+    if (flags.json) {
+      ctx.out(JSON.stringify({ current, base, ...next, ...verdict, commits }, null, 2));
+      return exit;
+    }
     const groups = { breaking: [], feat: [], fix: [], other: [] };
     for (const c of commits) groups[categorizeCommit(c)].push(`- ${c.subject} (${c.hash})`);
     const titles = {
@@ -958,7 +1047,7 @@ const commands = {
     const lines = [];
     if (next.noQualifyingCommits) {
       lines.push(
-        `No feat: or breaking commits found since ${base ?? 'the beginning'} — proposing a patch bump. Confirm this is intended before continuing.`,
+        `No feat: or breaking commits found since ${base ?? 'the beginning'} — a patch bump unless an argument says otherwise.`,
         '',
       );
     }
@@ -968,9 +1057,18 @@ const commands = {
     for (const k of Object.keys(groups)) {
       if (groups[k].length) lines.push('', `${titles[k]}:`, ...groups[k]);
     }
-    if (flags.json) ctx.out(JSON.stringify({ current, base, ...next, commits }, null, 2));
-    else ctx.out(lines.join('\n'));
-    return 0;
+    ctx.out(`${lines.join('\n')}\n`);
+    ctx.output('decision', verdict.decision);
+    ctx.output('decision_reason', verdict.reason);
+    ctx.out(
+      {
+        proceed: `→ PROCEED: ${verdict.message}. No confirmation needed (RELEASING.md Step 3).`,
+        resume: `→ RESUME: ${verdict.message}. No confirmation needed (RELEASING.md Step 1).`,
+        confirm: `→ CONFIRM: ${verdict.message}? Change nothing until the user agrees; ask only once.`,
+        hold: `→ HOLD: ${verdict.message}. Change nothing until this is decided.`,
+      }[verdict.decision],
+    );
+    return exit;
   },
 
   // Capability preflight: report what this checkout/session can actually do, by
@@ -989,23 +1087,32 @@ const commands = {
     const ver = ctx.gh(['--version']);
     const ghInstalled = ver.code === 0;
     const auth = ghInstalled ? ctx.gh(['auth', 'status']) : null;
-    const ghAuth = ghInstalled && auth.code === 0;
+    // A session proxy can inject a working credential that `gh auth status` calls
+    // invalid, so reported repository permissions also count as a login.
+    const perm = ghInstalled ? ctx.gh(['api', `repos/${repo}`, '--jq', '.permissions']) : null;
+    let p = null;
+    if (perm?.code === 0) {
+      try {
+        p = JSON.parse(perm.stdout);
+      } catch {
+        p = null;
+      }
+    }
+    const ghStatus = ghInstalled && auth.code === 0;
+    const ghAuth = ghStatus || p !== null;
     add(
       'gh CLI authenticated',
       ghAuth ? 'yes' : 'no',
-      !ghInstalled ? 'gh not installed' : ghAuth ? '' : first(auth.stderr || auth.stdout),
+      !ghInstalled
+        ? 'gh not installed'
+        : ghStatus
+          ? ''
+          : ghAuth
+            ? 'the API accepts this session although `gh auth status` fails'
+            : first(auth.stderr || auth.stdout),
     );
-    let p = null;
     let ghRuns = false;
     if (ghAuth) {
-      const perm = ctx.gh(['api', `repos/${repo}`, '--jq', '.permissions']);
-      if (perm.code === 0) {
-        try {
-          p = JSON.parse(perm.stdout);
-        } catch {
-          p = null;
-        }
-      }
       add(
         'gh: repo write (push / dispatch)',
         p ? (p.push || p.maintain || p.admin ? 'yes' : 'no') : 'unknown',
@@ -1127,7 +1234,9 @@ const commands = {
 
   help(ctx) {
     ctx.out(`usage: node scripts/release/cli.mjs <command> [--flags]
-  plan [--arg "<major|minor|patch|next [level]|stable>"] [--json]   non-mutating proposal
+  plan [--arg "<major|minor|patch|next [level]|stable>"] [--confirm] [--json]
+      non-mutating proposal + decision. Exit 0: decision=proceed|resume, continue without asking.
+      Exit 3: decision=confirm (--confirm was given) or hold; change nothing until answered.
   preflight [--repo owner/name] [--github-mcp yes|no]               capability report (read-only)
   candidate [--sha S] [--version V] [--request-id ID] [--fetch false] fixed release SHA + dispatch inputs (read-only)
   start --sha S --version V --repo R --ref REF [--dry-run] [--request-id ID]   release.yml entry

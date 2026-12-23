@@ -8,6 +8,7 @@ commands and API-shape rules are in [`CLAUDE.md`](./CLAUDE.md). They apply to ev
   `bash scripts/check-pack.sh`. Markdown/MDX formatting uses
   `@takazudo/mdx-formatter` (`pnpm format:md` / `pnpm format:md:check`).
 - Releases: follow [`RELEASING.md`](./RELEASING.md) only. The repository skill
-  `.agents/skills/make-release/` is its entry point. npm publishing is OIDC-only in
+  `l-make-release` (`.agents/skills/l-make-release`, a symlink to the Claude Code skill) is its entry
+  point. It releases without routine confirmations; `--confirm` stops once at the proposal. npm publishing is OIDC-only in
   `.github/workflows/publish.yml`. Never add npm tokens.
 - Documentation edits: read `doc/src/content/CLAUDE.md` (bilingual EN/JA rule).
