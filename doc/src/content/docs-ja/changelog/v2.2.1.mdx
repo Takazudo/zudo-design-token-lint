@@ -1,0 +1,19 @@
+---
+title: v2.2.1
+description: CLI のファイル走査に使う glob を 14 に更新し、glob と minimatch の moderate な脆弱性 4 件を解消しました。リンターのルールと公開 API は変わりません。
+sidebar_position: 9985
+category: changelog
+---
+
+このリリースでは、スキャン対象のファイルを探すパッケージを更新しました。リンターのルールと公開 API は変わりません。
+
+## リンター
+
+- ランタイム依存の `glob` を 13 から 14 に更新し、`minimatch` も 11 になりました。このパッケージをインストールするプロジェクトで、GHSA-qxr8-q827-836c、GHSA-c6wh-w8c3-cv3g、GHSA-g3hv-75wg-m249、GHSA-c859-jr93-m5j4 が解消されます（`e9228f1`）。
+- Node 18 は引き続きサポートします。Node 18 では、`minimatch` などの間接的な依存について npm が engine の警告を出すことがありますが、CLI は動作します（`e9228f1`）。
+- `minimatch` 11 は一部のエッジケースで Bash により近い動作をするため、`patterns` や `ignore` に特殊な glob を書いている場合、マッチ結果がわずかに変わることがあります（`e9228f1`）。
+
+## ドキュメント
+
+- ドキュメントサイトを `https://zudo-design-token-lint.zudolab.dev/` に移し、ロゴ、ソーシャルカード、ファビコンを新しくしました（`3e9d8bc`、`d3b4499`、`16e98de`）。
+- ドキュメントサイトの HTML 検証を html-validate 11 に更新し、どこからも import されていないパッケージの宣言を削除しました（`e9228f1`）。
