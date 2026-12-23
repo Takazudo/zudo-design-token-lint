@@ -246,9 +246,10 @@ function bumpTriple({ major, minor, patch }, level) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-// Base-tag rule: no-arg promotion from a prerelease analyses from the last STABLE tag.
+// Base-tag rule: leaving a prerelease for a stable version analyses from the last
+// STABLE tag, so breaking changes that shipped in the prereleases are seen again.
 export function needsStableBase({ current, arg }) {
-  return isPrerelease(current) && !arg;
+  return isPrerelease(current) && !/^next\b/.test(arg);
 }
 
 // arg: '' | 'major' | 'minor' | 'patch' | 'next' | 'next major|minor|patch' | 'stable'
@@ -305,6 +306,100 @@ export function computeNextVersion({ current, arg = '', commits = [], lastStable
     channel: channelFor(version),
     noQualifyingCommits: words.length === 0 && noQualifying,
   };
+}
+
+// Files that end up in, or shape, the published npm tarball.
+export const PACKAGE_PATHS = ['src', 'package.json', 'tsconfig.json', 'README.md', 'LICENSE'];
+// Mirrors tsconfig.json: only these sources are compiled into dist/.
+const compiled = (f) => /^src\/.*\.ts$/.test(f) && !/\.test\.ts$|^src\/test-utils\.ts$/.test(f);
+const REPO_ONLY_FIELDS = ['version', 'devDependencies', 'scripts', 'packageManager'];
+
+// Does anything in the range reach consumers of the npm package?
+export function hasPackageChanges({ files, basePackage, headPackage }) {
+  const consumerView = (p) =>
+    JSON.stringify(
+      Object.entries(p ?? {})
+        .filter(([k]) => !REPO_ONLY_FIELDS.includes(k))
+        .sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+  return files.some((f) =>
+    f === 'package.json'
+      ? consumerView(basePackage) !== consumerView(headPackage)
+      : !f.startsWith('src/') || compiled(f),
+  );
+}
+
+// Whether a release may go ahead without asking (RELEASING.md "Authority"):
+//   proceed  ordinary release: continue without a confirmation
+//   resume   the committed, untagged bump is the release: continue from it
+//   confirm  --confirm was given: show the proposal and wait once
+//   hold     a person must decide first; an explicit argument or answer resolves it
+// bump: the committed bump of an untagged `current` ({ sha, commitsAfter }), or null.
+export function decideRelease({
+  current,
+  arg = '',
+  next,
+  commits,
+  lastStable,
+  confirm = false,
+  supersede = false,
+  currentTagged,
+  bump = null,
+  collisions = [],
+  packageChanged = true,
+}) {
+  const hold = (reason, message) => ({ decision: 'hold', reason, message });
+  const words = arg.split(/\s+/).filter(Boolean);
+  if (!currentTagged && !supersede) {
+    if (words.length > 0 || bump?.commitsAfter !== 0) {
+      return hold(
+        'unreleased-candidate',
+        `${current} is already bumped but has no tag${bump ? ` (bump ${bump.sha}, ${bump.commitsAfter} commit(s) after it)` : ''}. Decide: release that commit, or cut a new version that includes the newer commits (--supersede)`,
+      );
+    }
+    return confirm
+      ? { decision: 'confirm', reason: 'resume', message: `resume ${current} at ${bump.sha}` }
+      : {
+          decision: 'resume',
+          reason: 'untagged-bump',
+          message: `${current} is bumped at ${bump.sha} with nothing after it; continue that release`,
+        };
+  }
+  if (collisions.length > 0) {
+    return hold(
+      'unreleased-candidate',
+      `${collisions.join(' and ')} already exist(s) for ${next.version}. Decide: continue that release, or choose another version`,
+    );
+  }
+  const target = parseVersion(next.version);
+  const from = parseVersion(current);
+  const stableMajor = parseVersion(lastStable ?? current).major;
+  const breaking = commits.some((c) => categorizeCommit(c) === 'breaking');
+  const majorChosen =
+    words.includes('major') ||
+    arg === 'stable' ||
+    (arg === 'next' && from.preId !== null && target.major === from.major);
+  if (target.major > stableMajor && !majorChosen) {
+    return hold(
+      'major',
+      `${next.version} is a major release that was not asked for explicitly. Decide the level: ${from.preId === null ? '"major" (or "next major")' : '"stable" (or "major")'} goes ahead`,
+    );
+  }
+  if (breaking && target.major === stableMajor) {
+    return hold(
+      'breaking-below-major',
+      `the range has breaking commits, but ${next.version} is not a major release. Decide: "major", or keep this level because the commits do not break consumers`,
+    );
+  }
+  if (words.length === 0 && from.preId === null && !packageChanged) {
+    return hold(
+      'no-package-changes',
+      `nothing published to npm changed since v${current}, so there is nothing to release. An explicit level (for example "patch") releases anyway`,
+    );
+  }
+  return confirm
+    ? { decision: 'confirm', reason: 'requested', message: `release ${next.version}` }
+    : { decision: 'proceed', reason: 'ordinary', message: `release ${next.version}` };
 }
 
 // ── GitHub API responses (`gh api --include`) ────────────────────────────────
