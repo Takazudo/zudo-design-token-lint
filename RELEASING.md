@@ -442,7 +442,7 @@ expires a new configuration that has not published within 2 days.
 
 Dist-tag permission is configured but not yet proven: every cleanup so far was a no-op. The first
 stable release that finds a stale `next` proves it when cleanup reports `removed`. Record that run on
-issue #192. Do not create a prerelease just for this.
+issue #227. Do not create a prerelease just for this.
 
 ## Cloud sessions (Claude Code / Codex)
 
