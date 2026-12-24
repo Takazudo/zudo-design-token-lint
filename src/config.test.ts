@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest';
 import {
   compilePattern,
   compileConfig,
-  loadConfig,
   ConfigError,
   DEFAULT_CONFIG,
   CONFIG_PRESETS,
   DEFAULT_PRESET_NAME,
   type LintConfig,
   type CompiledConfig,
-} from './config.js';
-import { checkClassWithConfig } from './rules.js';
+} from './core/config.js';
+import { loadConfig } from './config-loader.js';
+import { checkClassWithConfig } from './core/rules.js';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withTempDir } from './test-utils.js';

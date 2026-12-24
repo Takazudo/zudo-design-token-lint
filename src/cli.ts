@@ -15,8 +15,9 @@ import chalk from 'chalk';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, isAbsolute, resolve } from 'node:path';
-import { loadConfig, compileConfig, type LintConfig, type CompiledConfig } from './config.js';
-import { setConfig } from './rules.js';
+import { compileConfig, type LintConfig, type CompiledConfig } from './core/config.js';
+import { loadConfig } from './config-loader.js';
+import { setConfig } from './core/rules.js';
 import { lintFile, type LintResult } from './linter.js';
 
 const DEFAULT_PATTERNS = [

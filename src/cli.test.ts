@@ -10,8 +10,8 @@ import {
   isMainModule,
   formatGithubAnnotation,
 } from './cli.js';
-import { setConfig } from './rules.js';
-import { compileConfig, DEFAULT_CONFIG } from './config.js';
+import { setConfig } from './core/rules.js';
+import { compileConfig, DEFAULT_CONFIG } from './core/config.js';
 import { makeIO, useTempDir } from './test-utils.js';
 
 afterEach(() => {

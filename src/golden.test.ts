@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runMain } from './cli.js';
-import { setConfig } from './rules.js';
-import { compileConfig, DEFAULT_CONFIG } from './config.js';
+import { setConfig } from './core/rules.js';
+import { compileConfig, DEFAULT_CONFIG } from './core/config.js';
 import type { LintResult } from './linter.js';
 
 /**

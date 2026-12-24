@@ -3,7 +3,7 @@ import {
   extractCssDeclarations,
   extractCssDeclarationsWithMeta,
   type CssDeclaration,
-} from './css-extractor.js';
+} from './core/css-extractor.js';
 
 /** Convenience: map declarations to a compact `prop: value @line` form. */
 function shape(decls: CssDeclaration[]): string[] {
