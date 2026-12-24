@@ -23,11 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Vitest 4 requires Node ^20 || ^22 || >=24, so the test matrix runs on
-        # those. The published runtime (chalk + glob) still supports the
-        # engines ">=18" floor; the packed-artifact CLI is exercised by
-        # check-pack below on each of these versions.
-        node-version: ['20.x', '22.x', '24.x']
+        # 24.x is the published engines floor (matching zudo-front-builder's
+        # published packages); 26.x is the mise.toml development toolchain.
+        # check-pack below exercises the packed CLI on each.
+        node-version: ['24.x', '26.x']
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
 
