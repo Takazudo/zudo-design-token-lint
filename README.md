@@ -322,9 +322,15 @@ if (violation) {
 }
 
 // Use custom config
-const config = await loadConfig(process.cwd());
+const config = await loadConfig(process.cwd(), {
+  onWarning: (message) => console.warn(message), // unknown keys such as typos
+});
 const compiled = compileConfig(config);
 setConfig(compiled);
+
+// Or pass a compiled config per call, leaving the global one alone
+const appResults = lintContent('file.tsx', source, compiled);
+const appFileResults = await lintFile('src/app.tsx', compiled);
 ```
 
 ## Supported Syntax

@@ -40,6 +40,7 @@ import {
   type CompiledConfig,
   type CompiledRule,
   type ConfigPreset,
+  type LoadConfigOptions,
   type ProhibitedEntry,
   type ProhibitedConfigEntry,
   type CompilePatternOptions,
@@ -75,9 +76,9 @@ import {
 
 ## ファイルとコンテンツのリント
 
-### `lintFile(filePath)`
+### `lintFile(filePath, config?)`
 
-ディスクからファイルを読み込み、リント結果の配列 — 違反ごとに 1 エントリ — を返します。
+ディスクからファイルを読み込み、リント結果の配列 — 違反ごとに 1 エントリ — を返します。`config` に `CompiledConfig` を渡すと、`setConfig()` で設定したグローバル設定の代わりにそれでリントします。省略するとグローバル設定を使います。
 
 ```ts
 const results = await lintFile('src/App.tsx');
@@ -99,9 +100,14 @@ interface LintResult {
 
 各エントリは 1 つの違反を表すフラットなレコードです。ファイルに違反がなければ、返される配列は空です。
 
-### `lintContent(filePath, content)`
+### `lintContent(filePath, content, config?)`
 
-文字列を直接リントします — エディタプラグインやインメモリのコンテンツに便利です。`LintResult[]`(上記と同じ形)を返します。
+文字列を直接リントします — エディタプラグインやインメモリのコンテンツに便利です。`LintResult[]`(上記と同じ形)を返します。`config` は `lintFile` と同じ働きで、グローバル設定に触れずに複数の設定を並べて使えます:
+
+```ts
+const compiled = compileConfig(await loadConfig('packages/app'));
+const appResults = lintContent('Button.tsx', source, compiled);
+```
 
 ```ts
 const results = lintContent('file.tsx', '<div className="p-4 bg-gray-500">');
@@ -158,13 +164,24 @@ const violation = checkClassWithConfig('bg-blue-500', compiled);
 
 ## 設定の操作
 
-### `loadConfig(cwd)`
+### `loadConfig(cwd, options?)`
 
-ディレクトリから `.design-token-lint.json` または `design-token-lint.config.json` を読み込みます。どちらも存在しない場合は `DEFAULT_CONFIG` にフォールバックします。
+ディレクトリから `.design-token-lint.json` または `design-token-lint.config.json` を読み込みます。どちらも存在しない場合は `DEFAULT_CONFIG` にフォールバックします。読み込めない、パースできない、または型の違うフィールドがあるファイルは `ConfigError` を投げます。
 
 ```ts
 const config = await loadConfig(process.cwd());
 ```
+
+リンターが知らないトップレベルのキー(多くは `prohibted` のような綴り間違い)は無視されます。それを知るには `onWarning` を渡します。未知のキーごとに 1 回、ファイル名とキー、そして近いものがあれば意図したと思われる既知のキーを含むメッセージで呼ばれます。`onWarning` を渡さなければ `loadConfig` は何も出力しません。CLI はこの警告を stderr に出しますが、終了コードや `--json` の出力は変わりません。
+
+```ts
+const config = await loadConfig(process.cwd(), {
+  onWarning: (message) => console.warn(message),
+});
+// Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)
+```
+
+`$schema` は警告なしで受け付けます。
 
 ### `compileConfig(config)`
 
@@ -213,7 +230,7 @@ checkClassWithConfig('w-4', compiled);
 
 ### `setConfig(compiled)` / `getConfig()`
 
-`checkClass()` と `lintFile()` が使用するグローバルなコンパイル済み設定を設定または取得します。
+`checkClass()` と、`config` 引数なしで呼ばれた `lintFile()` / `lintContent()` が使用するグローバルなコンパイル済み設定を設定または取得します。
 
 ```ts
 setConfig(compiled);
