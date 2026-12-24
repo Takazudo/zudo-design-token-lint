@@ -22,34 +22,34 @@
 // could silently leave related packages stale. This script makes that drift
 // a CI/b4push error.
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const ROOT_DIR = resolve(__dirname, "..");
-const ROOT_PKG_PATH = resolve(ROOT_DIR, "package.json");
+const ROOT_DIR = resolve(__dirname, '..');
+const ROOT_PKG_PATH = resolve(ROOT_DIR, 'package.json');
 
 const ZFB_PACKAGES = [
-  "@takazudo/zfb",
-  "@takazudo/zfb-runtime",
-  "@takazudo/zfb-md-wasm",
-  "@takazudo/zfb-adapter-cloudflare",
+  '@takazudo/zfb',
+  '@takazudo/zfb-runtime',
+  '@takazudo/zfb-md-wasm',
+  '@takazudo/zfb-adapter-cloudflare',
 ];
 
 const ZUDO_DOC_PACKAGES = [
-  { name: "@takazudo/zudo-doc", field: "dependencies" },
-  { name: "@takazudo/zudo-doc-history-server", field: "dependencies" },
-  { name: "create-zudo-doc", field: "devDependencies" },
+  { name: '@takazudo/zudo-doc', field: 'dependencies' },
+  { name: '@takazudo/zudo-doc-history-server', field: 'dependencies' },
+  { name: 'create-zudo-doc', field: 'devDependencies' },
 ];
 
 function stripRange(version) {
-  return version ? version.replace(/^[\^~]/, "") : version;
+  return version ? version.replace(/^[\^~]/, '') : version;
 }
 
 function main() {
-  const rootPkg = JSON.parse(readFileSync(ROOT_PKG_PATH, "utf-8"));
+  const rootPkg = JSON.parse(readFileSync(ROOT_PKG_PATH, 'utf-8'));
   const mismatches = [];
 
   // ── zfb group: all exact pins must be equal ───────────────────────────────
@@ -61,22 +61,22 @@ function main() {
   const firstZfb = zfbVersions.find((e) => e.version !== undefined);
   if (!firstZfb) {
     mismatches.push({
-      group: "zfb",
-      reason: `None of ${ZFB_PACKAGES.join(", ")} found in dependencies`,
+      group: 'zfb',
+      reason: `None of ${ZFB_PACKAGES.join(', ')} found in dependencies`,
     });
   } else {
     for (const { pkg, version } of zfbVersions) {
       if (version === undefined) {
         mismatches.push({
-          group: "zfb",
+          group: 'zfb',
           pkg,
           reason: `Missing from dependencies`,
           expected: firstZfb.version,
-          actual: "(missing)",
+          actual: '(missing)',
         });
       } else if (version !== firstZfb.version) {
         mismatches.push({
-          group: "zfb",
+          group: 'zfb',
           pkg,
           reason: `Version mismatch within zfb group`,
           expected: firstZfb.version,
@@ -97,23 +97,23 @@ function main() {
   const firstZudoDoc = zudoDocVersions.find((e) => e.raw !== undefined);
   if (!firstZudoDoc) {
     mismatches.push({
-      group: "zudo-doc",
+      group: 'zudo-doc',
       reason: `None of the zudo-doc packages found`,
     });
   } else {
     for (const { pkg, field, raw, stripped } of zudoDocVersions) {
       if (raw === undefined) {
         mismatches.push({
-          group: "zudo-doc",
+          group: 'zudo-doc',
           pkg,
           field,
           reason: `Missing from ${field}`,
           expected: firstZudoDoc.stripped,
-          actual: "(missing)",
+          actual: '(missing)',
         });
       } else if (stripped !== firstZudoDoc.stripped) {
         mismatches.push({
-          group: "zudo-doc",
+          group: 'zudo-doc',
           pkg,
           field,
           reason: `Version mismatch within zudo-doc group (comparing stripped versions)`,
@@ -126,8 +126,8 @@ function main() {
   }
 
   if (mismatches.length === 0) {
-    const zfbVer = firstZfb?.version ?? "(unknown)";
-    const zudoDocVer = firstZudoDoc?.stripped ?? "(unknown)";
+    const zfbVer = firstZfb?.version ?? '(unknown)';
+    const zudoDocVer = firstZudoDoc?.stripped ?? '(unknown)';
     console.log(`OK — pin parity verified:`);
     console.log(`  zfb group (${ZFB_PACKAGES.length} packages) = ${zfbVer}`);
     for (const { pkg, version } of zfbVersions) {
@@ -140,9 +140,9 @@ function main() {
     return 0;
   }
 
-  console.error("");
-  console.error("Pin parity check FAILED — package versions out of lockstep.");
-  console.error("");
+  console.error('');
+  console.error('Pin parity check FAILED — package versions out of lockstep.');
+  console.error('');
   for (const m of mismatches) {
     if (m.pkg) {
       console.error(`  [${m.group}] [${m.pkg}]  ${m.reason}`);
@@ -156,9 +156,9 @@ function main() {
     if (m.raw !== undefined) {
       console.error(`    raw:      ${m.raw}`);
     }
-    console.error("");
+    console.error('');
   }
-  console.error("Fix: align the version(s) in package.json, then re-run this check.");
+  console.error('Fix: align the version(s) in package.json, then re-run this check.');
   return 1;
 }
 

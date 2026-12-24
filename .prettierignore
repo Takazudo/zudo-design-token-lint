@@ -1,7 +1,24 @@
 dist/
 node_modules/
 pnpm-lock.yaml
-doc/
+# doc/ build and tool output (gitignored, regenerated)
+doc/.zfb/
+doc/.zfb-build/
+doc/.zudo-doc/
+doc/.cloudflare/
+doc/.wrangler/
+
+# doc/ files derived from the create-zudo-doc templates: kept in the template's
+# own formatting so check:template-drift and future re-baselines diff cleanly.
+doc/tsconfig.json
+doc/pages/index.tsx
+doc/pages/docs/\[\[...slug\]\].tsx
+doc/pages/\[locale\]/docs/\[\[...slug\]\].tsx
+doc/scripts/check-links.js
+doc/src/styles/global.css
+
+# Hand-written browser port of the root engine, slated for removal (#232).
+doc/src/lib/lint-browser.ts
 .claude/
 
 # Markdown/MDX is owned by @takazudo/mdx-formatter (pnpm format:md).
