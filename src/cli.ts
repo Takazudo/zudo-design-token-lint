@@ -94,11 +94,13 @@ export function parseArgs(args: string[]): ParsedArgs {
     }
     if (arg === '--format' || arg.startsWith('--format=')) {
       const value = arg === '--format' ? flagArgs[i + 1] : arg.slice('--format='.length);
-      if (value === undefined || !VALID_OUTPUT_FORMATS.includes(value as OutputFormat)) {
-        return {
-          kind: 'error',
-          message: `--format requires a value: ${VALID_OUTPUT_FORMATS.join(' or ')}`,
-        };
+      const choices = VALID_OUTPUT_FORMATS.join(' or ');
+      // `--format --json` means the value was left out, not that it is "--json".
+      if (value === undefined || value === '' || (arg === '--format' && value.startsWith('-'))) {
+        return { kind: 'error', message: `--format requires a value: ${choices}` };
+      }
+      if (!VALID_OUTPUT_FORMATS.includes(value as OutputFormat)) {
+        return { kind: 'error', message: `Invalid --format value "${value}": use ${choices}` };
       }
       format = value as OutputFormat;
       if (arg === '--format') i++; // consume the value so it isn't also treated as a glob pattern
@@ -277,7 +279,7 @@ export async function runMain(opts: MainOptions): Promise<number> {
   let config: LintConfig;
   let compiled: CompiledConfig;
   try {
-    config = await loadConfig(cwd);
+    config = await loadConfig(cwd, { onWarning: (message) => stderr(chalk.yellow(message)) });
     compiled = compileConfig(config);
   } catch (err) {
     if (err instanceof Error) {

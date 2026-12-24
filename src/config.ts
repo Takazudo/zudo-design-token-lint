@@ -704,6 +704,73 @@ const PROHIBITED_ARRAY_FIELDS = ['prohibited', 'prohibitedAdd'] as const;
 // Top-level config fields whose value, when present, must be a boolean.
 const BOOLEAN_FIELDS = ['requireIgnoreReason', 'reportUnusedIgnores'] as const;
 
+// Top-level keys loadConfig understands: every validated field above plus the
+// ones validated individually below. The compile-time check makes adding a
+// LintConfig field without listing it here a type error.
+const KNOWN_CONFIG_KEYS = [
+  ...STRING_ARRAY_FIELDS,
+  ...PROHIBITED_ARRAY_FIELDS,
+  ...BOOLEAN_FIELDS,
+  'extends',
+  'suggestionSuffix',
+  'suggestions',
+  'css',
+] as const satisfies readonly (keyof LintConfig)[];
+type UnlistedConfigKey = Exclude<keyof LintConfig, (typeof KNOWN_CONFIG_KEYS)[number]>;
+const assertAllConfigKeysListed: [UnlistedConfigKey] extends [never] ? true : UnlistedConfigKey =
+  true;
+void assertAllConfigKeysListed;
+
+// `$schema` is the JSON-editor convention for pointing at a schema; it never
+// affects linting, so it is accepted without a warning.
+const IGNORED_CONFIG_KEYS = new Set(['$schema']);
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+}
+
+function closestKnownKey(key: string): string | undefined {
+  const lower = key.toLowerCase();
+  let best: string | undefined;
+  let bestDistance = Infinity;
+  for (const known of KNOWN_CONFIG_KEYS) {
+    const distance = editDistance(lower, known.toLowerCase());
+    if (distance < bestDistance) {
+      best = known;
+      bestDistance = distance;
+    }
+  }
+  return bestDistance <= Math.max(2, Math.floor(key.length / 4)) ? best : undefined;
+}
+
+/**
+ * One warning message per top-level key that loadConfig does not understand.
+ * Unknown keys are ignored when linting; the warning exists so a typo such as
+ * "prohibted" does not silently fall back to the defaults.
+ */
+function unknownKeyWarnings(parsed: Record<string, unknown>, filename: string): string[] {
+  const known = new Set<string>(KNOWN_CONFIG_KEYS);
+  return Object.keys(parsed)
+    .filter((key) => !known.has(key) && !IGNORED_CONFIG_KEYS.has(key))
+    .map((key) => {
+      const suggestion = closestKnownKey(key);
+      return (
+        `Unknown key "${key}" in ${filename} is ignored` +
+        (suggestion ? ` (did you mean "${suggestion}"?)` : '')
+      );
+    });
+}
+
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => typeof v === 'string');
 }
@@ -887,7 +954,18 @@ function validateCssField(value: unknown, filename?: string): void {
  * exists but cannot be read, isn't valid JSON, or has a wrongly-typed field
  * throws a ConfigError instead of being swallowed.
  */
-export async function loadConfig(cwd: string): Promise<LintConfig> {
+export interface LoadConfigOptions {
+  /**
+   * Called once per non-fatal problem in the config file, such as an unknown
+   * top-level key. Omit it to ignore warnings; the CLI prints them to stderr.
+   */
+  onWarning?: (message: string) => void;
+}
+
+export async function loadConfig(
+  cwd: string,
+  options: LoadConfigOptions = {},
+): Promise<LintConfig> {
   for (const filename of CONFIG_FILENAMES) {
     const filepath = resolve(cwd, filename);
 
@@ -913,6 +991,14 @@ export async function loadConfig(cwd: string): Promise<LintConfig> {
     }
 
     validateConfigFields(parsed, filename);
+    if (
+      options.onWarning &&
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+    ) {
+      for (const warning of unknownKeyWarnings(parsed, filename)) options.onWarning(warning);
+    }
     const p = parsed as Partial<LintConfig>;
 
     // `prohibited`/`allowed` are passed through as-is (possibly undefined) —

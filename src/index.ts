@@ -27,6 +27,7 @@ export {
   type CompiledRule,
   type ConfigPreset,
   type CssConfig,
+  type LoadConfigOptions,
 } from './config.js';
 
 // --- issue #131: CSS/SCSS declaration scanning (opt-in) ---

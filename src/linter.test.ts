@@ -3,6 +3,7 @@ import { lintContent, lintFile } from './linter.js';
 import { setConfig, getConfig } from './rules.js';
 import { compileConfig, DEFAULT_CONFIG } from './config.js';
 import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { withTempDir } from './test-utils.js';
 
 describe('lintFile — ENOENT contract (issue #125)', () => {
@@ -433,5 +434,48 @@ describe('lintContent — arbitrary z-index classes (issue #187 reproduction)', 
       ['p-7', 5],
       ['gap-y-4', 5],
     ]);
+  });
+});
+
+describe('lintContent / lintFile — explicit config argument', () => {
+  afterEach(() => {
+    setConfig(compileConfig(DEFAULT_CONFIG));
+  });
+
+  const hiddenOnly = compileConfig({ prohibited: ['hidden'], allowed: [], ignore: [] });
+  const source = '<div className="p-4 hidden" />';
+
+  it('uses the module-level config when the argument is omitted', () => {
+    expect(lintContent('a.tsx', source).map((r) => r.className)).toEqual(['p-4']);
+    setConfig(hiddenOnly);
+    expect(lintContent('a.tsx', source).map((r) => r.className)).toEqual(['hidden']);
+  });
+
+  it('uses the given config without reading or changing the module-level one', () => {
+    const before = getConfig();
+    expect(lintContent('a.tsx', source, hiddenOnly)).toEqual([
+      { filePath: 'a.tsx', line: 1, className: 'hidden', reason: expect.any(String) },
+    ]);
+    expect(getConfig()).toBe(before);
+  });
+
+  it('applies the given config to ignore-hygiene findings too', () => {
+    const base = { allowed: [], ignore: [], reportUnusedIgnores: true };
+    setConfig(compileConfig({ ...base, prohibited: ['p-{n}'] }));
+    const explicit = compileConfig({ ...base, prohibited: ['hidden'] });
+    const content = '{/* design-token-lint-ignore-next-line */}\n<div className="p-4" />';
+    expect(lintContent('a.tsx', content)).toEqual([]);
+    expect(lintContent('a.tsx', content, explicit).map((r) => r.className)).toEqual([
+      'design-token-lint-ignore',
+    ]);
+  });
+
+  it('lintFile forwards the config', async () => {
+    await withTempDir(async (dir) => {
+      const file = join(dir, 'a.tsx');
+      await writeFile(file, source);
+      expect((await lintFile(file, hiddenOnly)).map((r) => r.className)).toEqual(['hidden']);
+      expect((await lintFile(file)).map((r) => r.className)).toEqual(['p-4']);
+    });
   });
 });
