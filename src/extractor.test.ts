@@ -4,7 +4,7 @@ import {
   extractClassesWithMeta,
   DEFAULT_CLASS_ATTRIBUTES,
   DEFAULT_CLASS_FUNCTIONS,
-} from './extractor.js';
+} from './core/extractor.js';
 
 describe('extractClasses', () => {
   it('extracts from className="..."', () => {

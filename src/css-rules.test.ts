@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { checkDeclaration, type CompiledCssConfig } from './css-rules.js';
-import type { CssDeclaration } from './css-extractor.js';
+import { checkDeclaration, type CompiledCssConfig } from './core/css-rules.js';
+import type { CssDeclaration } from './core/css-extractor.js';
 
 const BOTH: CompiledCssConfig = { zIndex: true, colorLiterals: true, patterns: [] };
 const Z_ONLY: CompiledCssConfig = { zIndex: true, colorLiterals: false, patterns: [] };

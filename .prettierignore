@@ -16,9 +16,6 @@ doc/pages/docs/\[\[...slug\]\].tsx
 doc/pages/\[locale\]/docs/\[\[...slug\]\].tsx
 doc/scripts/check-links.js
 doc/src/styles/global.css
-
-# Hand-written browser port of the root engine, slated for removal (#232).
-doc/src/lib/lint-browser.ts
 .claude/
 
 # Markdown/MDX is owned by @takazudo/mdx-formatter (pnpm format:md).

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { checkClass, checkClassWithConfig } from './rules.js';
-import { compileConfig, DEFAULT_CONFIG, CONFIG_PRESETS, type LintConfig } from './config.js';
+import { checkClass, checkClassWithConfig } from './core/rules.js';
+import { compileConfig, DEFAULT_CONFIG, CONFIG_PRESETS, type LintConfig } from './core/config.js';
 import semanticPrefixesMatrix from './__fixtures__/semantic-prefixes-matrix.json';
 
 describe('checkClass', () => {
@@ -578,8 +578,8 @@ describe('checkClass', () => {
     });
   });
 
-  // Locked v2 contract — issue #158. The matrix fixture (shared with the
-  // Playground mirror parity test, #160) covers §8.1, §8.2, §8.3, and §8.4;
+  // Locked v2 contract — issue #158. The matrix fixture covers §8.1, §8.2,
+  // §8.3, and §8.4;
   // the describe blocks below cover the remaining rows (§8.5-§8.7) plus the
   // exact reason-string and category assertions the fixture's pass/flag
   // shape can't express on its own.

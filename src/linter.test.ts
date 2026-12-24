@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { lintContent, lintFile } from './linter.js';
-import { setConfig, getConfig } from './rules.js';
-import { compileConfig, DEFAULT_CONFIG } from './config.js';
+import { setConfig, getConfig } from './core/rules.js';
+import { compileConfig, DEFAULT_CONFIG } from './core/config.js';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { withTempDir } from './test-utils.js';
