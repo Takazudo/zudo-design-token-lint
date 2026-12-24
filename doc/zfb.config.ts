@@ -80,8 +80,8 @@ export default defineConfig(
     // A snapshot is NOT a byte-copy of the docs: anything that reaches outside
     // the content dir has to be neutralised, or the "frozen" page silently
     // tracks HEAD. Concretely, playground/index.mdx drops the <Playground /> tag
-    // for a link to the live one — the island binds to src/lib/lint-browser.ts,
-    // an unversioned mirror of the CURRENT linter, so an archived page would
+    // for a link to the live one — the island runs the repo's CURRENT lint
+    // engine (src/core/ at the repo root), so an archived page would
     // report results from a linter newer than its own label. Apply the same
     // treatment to any future live-data component before snapshotting.
     //

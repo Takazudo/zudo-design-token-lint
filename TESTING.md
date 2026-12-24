@@ -56,6 +56,8 @@ the build or local `zfb dev`/`preview` in ways that are hard to trace), and a zu
 utility diagnostics. The full link crawl runs on every PR because the site is small enough for it to
 stay fast.
 
-The Playground page is the site's one interactive island. Its lint engine is a browser port of the
-root engine (`doc/src/lib/lint-browser.ts`); `src/lint-browser-parity.test.ts` drives both through
-shared cases so the port cannot drift from the published behavior.
+The Playground page is the site's one interactive island. It imports the package's own engine from
+`src/core/`, which must stay free of Node APIs (anything that touches the file system lives outside
+`src/core/`). Because it is the same code, there is no separate parity test; `src/core-browser-safe.test.ts`
+fails if a `src/core/` module imports anything but its siblings, and the engine itself is covered by
+the root suites.

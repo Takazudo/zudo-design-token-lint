@@ -5,7 +5,10 @@
 // setup-time signals: the component body runs ONCE per scope, so every value
 // that changes is a signal/computed read by the JSX, never a render snapshot.
 import { computed, For, getScope, Show, signal } from '@takazudo/zfb/zudo-react';
-import { compileConfig, lintContent, type LintConfig, type LintResult } from '@/lib/lint-browser';
+// The real lint engine from the package source (browser-safe modules only:
+// config.ts and lint-content.ts import no Node APIs).
+import { compileConfig, type LintConfig } from '../../../src/core/config.js';
+import { lintContent, type LintResult } from '../../../src/core/lint-content.js';
 import { DEFAULT_CODE, DEFAULT_CONFIG } from '@/lib/playground-samples';
 
 const TEXTAREA_CLASS =
@@ -102,7 +105,9 @@ function runLintSync(
   }
   try {
     const compiled = compileConfig(config);
-    return { results: lintContent(code, compiled), configError: null };
+    // The snippet has no real path; a .tsx name keeps it on the class-name
+    // path even when the config has a `css` section.
+    return { results: lintContent('playground.tsx', code, compiled), configError: null };
   } catch (e) {
     return {
       results: [],
