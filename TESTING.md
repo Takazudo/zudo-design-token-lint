@@ -36,6 +36,11 @@ the registry. `registry-smoke.yml` runs weekly, installs `@latest` (and `@next` 
 fresh from npm and repeats the version and exit-code assertions. It deliberately does not check out
 the repository: it tests what is live, not what is on `main`.
 
+### Dogfooding (T1)
+
+`ci.yml` runs the built CLI on this repo's own Tailwind code (`doc/src`, `doc/pages`, configured in
+`.design-token-lint.json`) on one matrix leg, so the site that demonstrates the linter also obeys it.
+
 ### Not done, on purpose
 
 No T2/T4 lanes: nothing here is heavy enough to need them.

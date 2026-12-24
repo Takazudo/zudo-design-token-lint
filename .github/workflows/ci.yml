@@ -52,6 +52,13 @@ jobs:
       - name: Lint package
         run: pnpm -w run lint
 
+      # Dogfooding: lint this repo's own Tailwind-classed code (doc/src,
+      # doc/pages) with the freshly built CLI and .design-token-lint.json.
+      # One leg is enough; the result does not depend on the Node version.
+      - name: Dogfood (lint the doc site with the built CLI)
+        if: matrix.node-version == '24.x'
+        run: node dist/cli.js
+
       # Cheap real-artifact check: pack -> npm i the tarball -> verify the CLI
       # and exports map actually work as a consumer would see them. Catches
       # files[]/bin/exports regressions that unit tests never touch.
