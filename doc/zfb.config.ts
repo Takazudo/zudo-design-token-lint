@@ -52,11 +52,14 @@ export default defineConfig(
     // listed here (zudo-doc versioning guide). Entries are newest-first; that
     // order is what the header switcher and /docs/versions/ render.
     //
-    // Release-time snapshot practice: at each release, freeze the then-current
+    // Snapshot practice: snapshots are taken only at a MAJOR release, and only
+    // when that major changes documented API or config enough that the earlier
+    // docs would mislead readers still on it. Freeze the outgoing docs
     // src/content/docs(-ja) into src/content/docs-v<X.Y>(-ja) and PREPEND an
-    // entry here, so the released docs stay browsable at /v/<X.Y>/ after the
-    // default docs move on. "2.0" pins v2.0.0, the current npm release, and is
-    // the first snapshot taken under this practice.
+    // entry here, so they stay browsable at /v/<X.Y>/. Minor and patch
+    // releases are never snapshotted (2.1 and 2.2 have none): they stay
+    // compatible, so the default docs cover them. "2.0" froze the v2.0.0 docs
+    // and is the first snapshot taken under this practice.
     //
     // There was also a "1.0" entry archiving the pre-rescaffold docs. It was
     // removed deliberately: it predated this practice and was a by-product of

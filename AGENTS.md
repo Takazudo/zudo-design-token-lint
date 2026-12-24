@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Repository instructions for coding agents (Codex, local or Cloud). The project overview, layout,
-commands and API-shape rules are in [`CLAUDE.md`](./CLAUDE.md). They apply to every agent.
+Repository instructions for coding agents (Codex, local or Cloud). The project overview, commands
+and API-shape rules are in [`CLAUDE.md`](./CLAUDE.md), and doc-site rules in
+[`doc/CLAUDE.md`](./doc/CLAUDE.md). They apply to every agent. Test strategy: [`TESTING.md`](./TESTING.md).
 
 - Tool versions: `mise.toml` (Node.js + pnpm). Install with `mise install`, then
   `pnpm install --frozen-lockfile`. Checks: `pnpm test`, `pnpm lint`,

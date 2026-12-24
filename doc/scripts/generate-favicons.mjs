@@ -14,18 +14,18 @@
 // Run once with: node doc/scripts/generate-favicons.mjs
 // Not wired into the build — output is committed as static binaries.
 
-import sharp from "sharp";
-import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
+import sharp from 'sharp';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const docRoot = path.resolve(__dirname, "..");
-const srcSvg = path.join(docRoot, "public/favicon.svg");
-const publicDir = path.join(docRoot, "public");
+const docRoot = path.resolve(__dirname, '..');
+const srcSvg = path.join(docRoot, 'public/favicon.svg');
+const publicDir = path.join(docRoot, 'public');
 
-const INK = "#000000";
-const BACKING = "#ffffff";
+const INK = '#000000';
+const BACKING = '#ffffff';
 const RASTER_SIZES = [16, 32, 48];
 const APPLE_SIZE = 180;
 const APPLE_PADDING = 16;
@@ -33,7 +33,7 @@ const APPLE_PADDING = 16;
 function rasterSvg(svgText) {
   const pathMatch = svgText.match(/<path\b[^>]*\sd="([^"]+)"/);
   if (!pathMatch) {
-    throw new Error("favicon.svg is missing a path d attribute");
+    throw new Error('favicon.svg is missing a path d attribute');
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="${INK}" fill-rule="evenodd" d="${pathMatch[1]}"/></svg>`;
 }
@@ -94,23 +94,21 @@ function buildIco(pngBuffers) {
 }
 
 async function main() {
-  const svg = rasterSvg(await readFile(srcSvg, "utf8"));
+  const svg = rasterSvg(await readFile(srcSvg, 'utf8'));
   const frames = {};
   for (const size of RASTER_SIZES) {
     frames[size] = await renderSquarePng(svg, size);
   }
 
-  await writeFile(path.join(publicDir, "favicon-32x32.png"), frames[32]);
-  await writeFile(path.join(publicDir, "favicon-16x16.png"), frames[16]);
+  await writeFile(path.join(publicDir, 'favicon-32x32.png'), frames[32]);
+  await writeFile(path.join(publicDir, 'favicon-16x16.png'), frames[16]);
 
   const ico = buildIco(RASTER_SIZES.map((size) => ({ size, buffer: frames[size] })));
-  await writeFile(path.join(publicDir, "favicon.ico"), ico);
+  await writeFile(path.join(publicDir, 'favicon.ico'), ico);
 
-  await writeFile(path.join(publicDir, "apple-touch-icon.png"), await renderAppleTouchIcon(svg));
+  await writeFile(path.join(publicDir, 'apple-touch-icon.png'), await renderAppleTouchIcon(svg));
 
-  console.log(
-    "Generated favicon-32x32.png, favicon-16x16.png, favicon.ico, apple-touch-icon.png",
-  );
+  console.log('Generated favicon-32x32.png, favicon-16x16.png, favicon.ico, apple-touch-icon.png');
 }
 
 main().catch((err) => {
