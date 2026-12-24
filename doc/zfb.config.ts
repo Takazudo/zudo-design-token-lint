@@ -52,13 +52,14 @@ export default defineConfig(
     // listed here (zudo-doc versioning guide). Entries are newest-first; that
     // order is what the header switcher and /docs/versions/ render.
     //
-    // Snapshot practice: snapshots are taken only when a MAJOR ships. Freeze
-    // that release's src/content/docs(-ja) into src/content/docs-v<X.Y>(-ja)
-    // and PREPEND an entry here, so each major stays browsable at /v/<X.Y>/
-    // once the default docs move on to the next one. Minor and patch releases
-    // are not snapshotted (2.1 and 2.2 have none): they stay compatible, so the
-    // default docs cover them. "2.0" froze the v2.0.0 docs and is the first
-    // snapshot taken under this practice.
+    // Snapshot practice: snapshots are taken only at a MAJOR release, and only
+    // when that major changes documented API or config enough that the earlier
+    // docs would mislead readers still on it. Freeze the outgoing docs
+    // src/content/docs(-ja) into src/content/docs-v<X.Y>(-ja) and PREPEND an
+    // entry here, so they stay browsable at /v/<X.Y>/. Minor and patch
+    // releases are never snapshotted (2.1 and 2.2 have none): they stay
+    // compatible, so the default docs cover them. "2.0" froze the v2.0.0 docs
+    // and is the first snapshot taken under this practice.
     //
     // There was also a "1.0" entry archiving the pre-rescaffold docs. It was
     // removed deliberately: it predated this practice and was a by-product of
