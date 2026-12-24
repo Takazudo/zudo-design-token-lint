@@ -4,7 +4,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { extractClasses, extractClassesWithMeta, type IgnoreRecord } from './extractor.js';
-import { checkClass, getConfig } from './rules.js';
+import { checkClassWithConfig, getConfig } from './rules.js';
 import {
   extractCssDeclarations,
   extractCssDeclarationsWithMeta,
@@ -43,18 +43,25 @@ function isCssPath(filePath: string): boolean {
 
 /**
  * Lint a single file for design token violations.
+ *
+ * `config` defaults to the module-level config set with `setConfig()`.
  */
-export async function lintFile(filePath: string): Promise<LintResult[]> {
+export async function lintFile(filePath: string, config?: CompiledConfig): Promise<LintResult[]> {
   const content = await readFile(filePath, 'utf-8');
-  return lintContent(filePath, content);
+  return lintContent(filePath, content, config);
 }
 
 /**
- * Lint content string (for testing without file I/O).
+ * Lint a content string without file I/O. `filePath` is only reported in the
+ * results and used to pick the CSS path for `.css`/`.scss` files.
+ *
+ * `config` defaults to the module-level config set with `setConfig()`.
  */
-export function lintContent(filePath: string, content: string): LintResult[] {
-  const config = getConfig();
-
+export function lintContent(
+  filePath: string,
+  content: string,
+  config: CompiledConfig = getConfig(),
+): LintResult[] {
   // CSS/SCSS dispatch — ONLY when a `css` section is configured. When it is
   // absent (`config.css` undefined) this branch is skipped entirely, so a
   // `.css` file falls through to the Tailwind path exactly as before: zero
@@ -76,7 +83,7 @@ export function lintContent(filePath: string, content: string): LintResult[] {
     const results: LintResult[] = [];
 
     for (const { className, line } of classes) {
-      const violation = checkClass(className);
+      const violation = checkClassWithConfig(className, config);
       if (violation) {
         results.push({
           filePath,
@@ -102,7 +109,7 @@ export function lintContent(filePath: string, content: string): LintResult[] {
   const results: LintResult[] = [];
 
   for (const { className, line } of classes) {
-    const violation = checkClass(className);
+    const violation = checkClassWithConfig(className, config);
     if (violation) {
       results.push({
         filePath,
@@ -117,6 +124,7 @@ export function lintContent(filePath: string, content: string): LintResult[] {
     ...ignoreHygieneResultsForClasses(
       filePath,
       ignores,
+      config,
       config.requireIgnoreReason,
       config.reportUnusedIgnores,
     ),
@@ -204,6 +212,7 @@ function lintCssContent(
 function ignoreHygieneResultsForClasses(
   filePath: string,
   ignores: IgnoreRecord[],
+  config: CompiledConfig,
   requireIgnoreReason: boolean,
   reportUnusedIgnores: boolean,
 ): LintResult[] {
@@ -212,7 +221,7 @@ function ignoreHygieneResultsForClasses(
 
   for (const ignore of ignores) {
     const violatingClasses = ignore.suppressedClasses.filter(
-      ({ className }) => checkClass(className) !== null,
+      ({ className }) => checkClassWithConfig(className, config) !== null,
     );
 
     if (requireIgnoreReason && ignore.kind !== 'file' && ignore.reasonText === null) {
