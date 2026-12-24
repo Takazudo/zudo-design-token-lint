@@ -1,0 +1,33 @@
+---
+title: v3.0.0
+description: "Node.js 24 以上が必須になりました。新機能: 設定の未知のキーへの警告、lintContent と lintFile への設定の明示的な受け渡し、--format の不正な値に対する分かりやすいエラー。Playground は実際のリントエンジンで動きます。"
+sidebar_position: 9984
+category: changelog
+---
+
+このメジャーリリースでは、サポートする Node.js のバージョンを引き上げました。リントのルールと結果は変わらず、新しい API はすべて省略可能なので、Node 24 以上であれば何も変えずに更新できます。
+
+<Warning>
+
+**破壊的変更:** パッケージには **Node.js 24 以上** が必要になりました(`engines.node` は `>=24.0.0`、以前は `>=18`)。一緒に使う zfb パッケージの下限に合わせています。Node 18、20、22 が必要な場合は 2.x を使い続けてください(`npm i @takazudo/zudo-design-token-lint@2`)。
+
+</Warning>
+
+## 破壊的変更
+
+- `engines.node` を `>=24.0.0` にしました。ランタイム依存も `chalk` 6 と `glob` 15 に更新しており、これらも新しい Node を必要とします。CI では Node 24 と 26 をテストします(`9f14fc7`)。
+
+## リンター
+
+- 設定ファイルにリンターが知らないトップレベルのキー(多くは綴り間違い)があると、`Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)` のような警告を stderr に出すようになりました。以前は黙って無視されていたため、綴り間違いで気づかないままデフォルト設定に戻ることがありました。終了コードと `--json` の出力は変わりません。`$schema` は警告なしで受け付けます(`511f637`)。
+- `--format` に `human` と `github` 以外の値を渡すと、`Invalid --format value "xml": use human or github` と表示するようになりました。値がない場合は従来どおり `--format requires a value: human or github` です。どちらも終了コードは従来どおり 2 です(`dbc0a4f`)。
+
+## API
+
+- `lintContent(filePath, content, config?)` と `lintFile(filePath, config?)` は省略可能な `CompiledConfig` を受け取ります。省略すると従来どおり `setConfig()` のグローバル設定を使います。渡すと、グローバル設定に触れずに複数の設定を並べて使えます(`86f2e8e`)。
+- `loadConfig(cwd, options?)` は未知のキーの警告を受け取る省略可能な `onWarning` コールバックを受け付けます。省略すると `loadConfig` は何も出力しません。新しい型 `LoadConfigOptions` をエクスポートしています(`511f637`)。
+- 結果の型は変わりません。`LintResult`、`Violation`、`ExtractedClass` の形はそのままです。`dist/` 以下の内部モジュールのパスは移動しました(`f74118f`)が、パッケージの `exports` はルートしか公開していないため、もともと import できないものでした。
+
+## ドキュメント
+
+- [Playground](../playground/index.mdx) は、別に用意したブラウザ用のコピーではなく、パッケージ自身のリントエンジンで動くようになり、常に CLI と同じ結果になります(`1b425ff`)。
