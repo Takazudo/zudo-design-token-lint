@@ -36,7 +36,9 @@ design-token-lint --json
 design-token-lint --format github
 ```
 
-`-` で始まるが上記のいずれでもない未知のオプションは、glob パターンとして黙って扱われるのではなく、エラーかつ終了コード `2` として拒否されます。
+`-` で始まるが上記のいずれでもない未知のオプションは、glob パターンとして黙って扱われるのではなく、エラーかつ終了コード `2` として拒否されます。値のない `--format`(`--format requires a value: human or github`)や、`human`/`github` 以外の値(`Invalid --format value "xml": use human or github`)も同様です。
+
+設定ファイルにリンターが知らないトップレベルのキー(多くは綴り間違い)があると、`Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)` のような警告を stderr に出して、そのキーを無視します。警告は終了コードや `--json` の出力を変えません。
 
 ## 終了コード
 

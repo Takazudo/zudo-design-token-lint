@@ -40,6 +40,7 @@ import {
   type CompiledConfig,
   type CompiledRule,
   type ConfigPreset,
+  type LoadConfigOptions,
   type ProhibitedEntry,
   type ProhibitedConfigEntry,
   type CompilePatternOptions,
@@ -75,9 +76,9 @@ import {
 
 ## Linting Files and Content
 
-### `lintFile(filePath)`
+### `lintFile(filePath, config?)`
 
-Read a file from disk and return an array of lint results — one entry per violation.
+Read a file from disk and return an array of lint results — one entry per violation. Pass a `CompiledConfig` as `config` to lint with it instead of the global config set by `setConfig()`; omit it to use the global one.
 
 ```ts
 const results = await lintFile('src/App.tsx');
@@ -99,9 +100,14 @@ interface LintResult {
 
 Each entry is a flat record for one violation. If the file has no violations, the returned array is empty.
 
-### `lintContent(filePath, content)`
+### `lintContent(filePath, content, config?)`
 
-Lint a string directly — useful for editor plugins or in-memory content. Returns `LintResult[]` (same shape as above).
+Lint a string directly — useful for editor plugins or in-memory content. Returns `LintResult[]` (same shape as above). `config` works as in `lintFile`, which lets several configs be used side by side without touching the global one:
+
+```ts
+const compiled = compileConfig(await loadConfig('packages/app'));
+const appResults = lintContent('Button.tsx', source, compiled);
+```
 
 ```ts
 const results = lintContent('file.tsx', '<div className="p-4 bg-gray-500">');
@@ -158,13 +164,24 @@ const violation = checkClassWithConfig('bg-blue-500', compiled);
 
 ## Working with Config
 
-### `loadConfig(cwd)`
+### `loadConfig(cwd, options?)`
 
-Load `.design-token-lint.json` or `design-token-lint.config.json` from a directory. Falls back to `DEFAULT_CONFIG` if neither exists.
+Load `.design-token-lint.json` or `design-token-lint.config.json` from a directory. Falls back to `DEFAULT_CONFIG` if neither exists. A file that cannot be read or parsed, or has a field of the wrong type, throws a `ConfigError`.
 
 ```ts
 const config = await loadConfig(process.cwd());
 ```
+
+Top-level keys the linter does not know (usually typos such as `prohibted`) are ignored. To hear about them, pass `onWarning`; it is called once per unknown key with a message that names the file and the key and, when one is close, the known key you probably meant. Without `onWarning`, `loadConfig` stays silent. The CLI prints these warnings to stderr; they never change the exit code or the `--json` output.
+
+```ts
+const config = await loadConfig(process.cwd(), {
+  onWarning: (message) => console.warn(message),
+});
+// Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)
+```
+
+`$schema` is accepted without a warning.
 
 ### `compileConfig(config)`
 
@@ -213,7 +230,7 @@ checkClassWithConfig('w-4', compiled);
 
 ### `setConfig(compiled)` / `getConfig()`
 
-Set or get the global compiled config used by `checkClass()` and `lintFile()`.
+Set or get the global compiled config used by `checkClass()`, and by `lintFile()` and `lintContent()` when they get no `config` argument.
 
 ```ts
 setConfig(compiled);

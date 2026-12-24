@@ -1170,3 +1170,55 @@ describe('arbitraryValues on structured prohibited entries (issue #187)', () => 
     }, 'dtl-test-arbitrary-bad-');
   });
 });
+
+describe('loadConfig — unknown top-level keys', () => {
+  const load = async (contents: object) =>
+    withTempDir(async (dir) => {
+      await writeFile(join(dir, '.design-token-lint.json'), JSON.stringify(contents));
+      const warnings: string[] = [];
+      const config = await loadConfig(dir, { onWarning: (message) => warnings.push(message) });
+      return { config, warnings };
+    });
+
+  it('reports one warning per unknown key, suggesting a near known key', async () => {
+    const { warnings } = await load({ prohibted: ['p-{n}'], zzz: 1 });
+    expect(warnings).toEqual([
+      'Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)',
+      'Unknown key "zzz" in .design-token-lint.json is ignored',
+    ]);
+  });
+
+  it('does not warn for any known key or $schema', async () => {
+    const { warnings } = await load({
+      $schema: './schema.json',
+      prohibited: ['p-{n}'],
+      allowed: [],
+      ignore: [],
+      patterns: [],
+      suggestionSuffix: 'x',
+      semanticPrefixes: [],
+      classAttributes: [],
+      classFunctions: [],
+      extends: 'default',
+      prohibitedAdd: [],
+      allowedAdd: [],
+      suggestions: {},
+      css: {},
+      requireIgnoreReason: false,
+      reportUnusedIgnores: false,
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it('ignores unknown keys when linting and stays silent without onWarning', async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        join(dir, '.design-token-lint.json'),
+        JSON.stringify({ prohibited: ['w-{n}'], colour: true }),
+      );
+      const config = await loadConfig(dir);
+      expect(config.prohibited).toEqual(['w-{n}']);
+      expect(config).not.toHaveProperty('colour');
+    });
+  });
+});

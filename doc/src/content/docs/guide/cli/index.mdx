@@ -36,7 +36,9 @@ design-token-lint --json
 design-token-lint --format github
 ```
 
-An unrecognized option (anything starting with `-` that isn't one of the above) is rejected with an error and exit code `2` rather than being silently treated as a glob pattern.
+An unrecognized option (anything starting with `-` that isn't one of the above) is rejected with an error and exit code `2` rather than being silently treated as a glob pattern. The same goes for `--format` without a value (`--format requires a value: human or github`) or with a value other than `human`/`github` (`Invalid --format value "xml": use human or github`).
+
+A top-level key in the config file that the linter does not know, usually a typo, is ignored with a warning on stderr such as `Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)`. The warning does not change the exit code or the `--json` output.
 
 ## Exit Codes
 

@@ -138,7 +138,7 @@ describe('parseArgs', () => {
   it('rejects --format with an invalid value', () => {
     expect(parseArgs(['--format', 'xml'])).toEqual({
       kind: 'error',
-      message: '--format requires a value: human or github',
+      message: 'Invalid --format value "xml": use human or github',
     });
   });
 
@@ -170,7 +170,7 @@ describe('parseArgs', () => {
   it('rejects --format= with an invalid equals-form value', () => {
     expect(parseArgs(['--format=xml'])).toEqual({
       kind: 'error',
-      message: '--format requires a value: human or github',
+      message: 'Invalid --format value "xml": use human or github',
     });
   });
 
@@ -362,6 +362,78 @@ describe('runMain — unknown option handling', () => {
     });
     expect(code).toBe(2);
     expect(io.stderr.join('\n')).toContain('Unknown option: --bogus');
+  });
+});
+
+describe('runMain — --format errors', () => {
+  it.each([
+    [['--format=xml'], 'Invalid --format value "xml": use human or github'],
+    [['--format', 'xml'], 'Invalid --format value "xml": use human or github'],
+    [['--format'], '--format requires a value: human or github'],
+  ])('%j exits 2 with "%s"', async (args, message) => {
+    const io = makeIO();
+    const code = await runMain({
+      args,
+      env: {},
+      cwd: process.cwd(),
+      stdout: io.write.stdout,
+      stderr: io.write.stderr,
+    });
+    expect(code).toBe(2);
+    expect(io.stderr.join('\n')).toContain(message);
+    expect(io.stdout).toEqual([]);
+  });
+});
+
+describe('runMain — unknown config keys', () => {
+  let tmpDir: string;
+  useTempDir('design-token-lint-unknown-key-', (dir) => {
+    tmpDir = dir;
+  });
+
+  const run = async (args: string[]) => {
+    const io = makeIO();
+    const code = await runMain({
+      args,
+      env: {},
+      cwd: tmpDir,
+      stdout: io.write.stdout,
+      stderr: io.write.stderr,
+    });
+    return { code, io };
+  };
+
+  it('warns on stderr and still exits 0 when there are no violations', async () => {
+    writeFileSync(
+      join(tmpDir, '.design-token-lint.json'),
+      JSON.stringify({ prohibted: ['p-{n}'] }),
+    );
+    writeFileSync(join(tmpDir, 'a.tsx'), '<div className="hsp-md" />');
+    const { code, io } = await run(['a.tsx']);
+    expect(code).toBe(0);
+    expect(io.stderr.join('\n')).toContain(
+      'Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)',
+    );
+  });
+
+  it('keeps exit code 1 for violations and --json stdout pure JSON', async () => {
+    writeFileSync(join(tmpDir, '.design-token-lint.json'), JSON.stringify({ colour: true }));
+    writeFileSync(join(tmpDir, 'a.tsx'), '<div className="p-4" />');
+    const { code, io } = await run(['--json', 'a.tsx']);
+    expect(code).toBe(1);
+    expect(JSON.parse(io.stdout.join('\n'))).toHaveLength(1);
+    expect(io.stderr.join('\n')).toContain('Unknown key "colour" in .design-token-lint.json');
+  });
+
+  it('does not warn for known keys', async () => {
+    writeFileSync(
+      join(tmpDir, '.design-token-lint.json'),
+      JSON.stringify({ $schema: 'x', extends: 'default', allowedAdd: ['p-4'], ignore: [] }),
+    );
+    writeFileSync(join(tmpDir, 'a.tsx'), '<div className="p-4" />');
+    const { code, io } = await run(['a.tsx']);
+    expect(code).toBe(0);
+    expect(io.stderr.join('\n')).not.toContain('Unknown key');
   });
 });
 
