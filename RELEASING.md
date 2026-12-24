@@ -81,7 +81,7 @@ If trusted publishing is not configured, the job fails with an explicit `auth-fa
   OIDC credential is never exposed to dependency install scripts.
 - npm **11.21.1** is pinned (`NPM_CLI_VERSION` in `scripts/release/cli.mjs`):
   - `npm dist-tag` supports OIDC from 11.21.0;
-  - its engines (`^20.17.0 || >=22.9.0`) accept the Node 22 the workflow already uses;
+  - its engines (`^20.17.0 || >=22.9.0`) accept the Node 24 the workflow uses;
   - `assert-runtime` also enforces trusted publishing's Node ≥ 22.14.0 minimum and prints both
     versions.
 - The jobs run on GitHub-hosted runners only, because npm does not support self-hosted runners

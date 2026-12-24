@@ -8,7 +8,7 @@
 
 ## Tool versions and pnpm policy
 
-- `mise.toml` is the single source of truth for Node.js and pnpm; `package.json`'s `packageManager` stays aligned with it. The published package still supports older Node (`engines`), which the CI matrix exercises.
+- `mise.toml` is the single source of truth for Node.js and pnpm; `package.json`'s `packageManager` stays aligned with it. The published package's `engines.node` floor follows the published zudo-front-builder (zfb) packages; the CI matrix tests that floor and the mise version.
 - pnpm 12 reads `allowBuilds`, `overrides`, hoisting, trust and release-age policy only from the root `pnpm-workspace.yaml`, not from `package.json` or `.npmrc`. The root `.npmrc` is for auth/registry settings only.
 
 ## Commands (root)
