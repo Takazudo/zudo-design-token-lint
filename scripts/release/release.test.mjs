@@ -662,7 +662,7 @@ describe('version selection (stable-by-default)', () => {
     ['2.2.0-next.1', 'stable', [], '2.2.0'],
     ['1.1.0-next.3', 'major', [], '2.0.0'],
     ['1.1.0-next.3', 'next patch', [], '1.1.1-next.1'],
-  ])('%s + "%s" → %s', (current, arg, commits, expected) => {
+  ])('%s + "%s" with commits %j → %s', (current, arg, commits, expected) => {
     expect(computeNextVersion({ current, arg, commits, lastStable: '1.0.0' }).version).toBe(
       expected,
     );
