@@ -1,0 +1,33 @@
+---
+title: v3.0.0
+description: "Node.js 24 is now required. New: warnings for unknown config keys, an explicit config argument for lintContent and lintFile, and a clearer error for a bad --format value. The Playground runs the real lint engine."
+sidebar_position: 9984
+category: changelog
+---
+
+This major release raises the supported Node.js version. The lint rules and their results are unchanged, and every new API is optional, so on Node 24 or newer you can upgrade without changing anything.
+
+<Warning>
+
+**Breaking change:** the package now requires **Node.js 24 or newer** (`engines.node` `>=24.0.0`, previously `>=18`). This matches the floor of the zfb packages it is used with. If you need Node 18, 20 or 22, stay on 2.x (`npm i @takazudo/zudo-design-token-lint@2`).
+
+</Warning>
+
+## Breaking Changes
+
+- `engines.node` is now `>=24.0.0`. The runtime dependencies move to `chalk` 6 and `glob` 15, which need newer Node versions themselves. CI tests Node 24 and 26 (`9f14fc7`).
+
+## Linter
+
+- A top-level key in the config file that the linter does not know, usually a typo, now prints a warning on stderr, such as `Unknown key "prohibted" in .design-token-lint.json is ignored (did you mean "prohibited"?)`. Before, such a key was silently ignored, so a typo could quietly fall back to the defaults. The exit code and the `--json` output do not change. `$schema` is accepted without a warning (`511f637`).
+- `--format` with a value other than `human` or `github` now says so: `Invalid --format value "xml": use human or github`. A missing value still prints `--format requires a value: human or github`. Both exit with code 2 as before (`dbc0a4f`).
+
+## API
+
+- `lintContent(filePath, content, config?)` and `lintFile(filePath, config?)` take an optional `CompiledConfig`. Without it they use the global config from `setConfig()`, exactly as before. With it, several configs can be used side by side without touching the global one (`86f2e8e`).
+- `loadConfig(cwd, options?)` takes an optional `onWarning` callback that receives the unknown-key warnings. Without it, `loadConfig` prints nothing. The new `LoadConfigOptions` type is exported (`511f637`).
+- No result type changed: `LintResult`, `Violation` and `ExtractedClass` keep their shapes. Internal module paths under `dist/` moved (`f74118f`); they were never importable, because the package's `exports` map exposes only the package root.
+
+## Documentation
+
+- The [Playground](../playground/index.mdx) now runs the package's own lint engine instead of a separate browser copy, so it always gives the same results as the CLI (`1b425ff`).
