@@ -19,13 +19,13 @@
     "b4push": "bash scripts/run-b4push.sh"
   },
   "dependencies": {
-    "@takazudo/zdtp": "0.11.5",
-    "@takazudo/zfb": "10.1.0",
-    "@takazudo/zfb-adapter-cloudflare": "10.1.0",
-    "@takazudo/zfb-md-wasm": "10.1.0",
-    "@takazudo/zfb-runtime": "10.1.0",
-    "@takazudo/zudo-doc": "^19.2.0",
-    "@takazudo/zudo-doc-history-server": "^19.2.0",
+    "@takazudo/zdtp": "0.12.0",
+    "@takazudo/zfb": "10.2.0",
+    "@takazudo/zfb-adapter-cloudflare": "10.2.0",
+    "@takazudo/zfb-md-wasm": "10.2.0",
+    "@takazudo/zfb-runtime": "10.2.0",
+    "@takazudo/zudo-doc": "^19.3.1",
+    "@takazudo/zudo-doc-history-server": "^19.3.1",
     "clsx": "^2.1.1",
     "diff": "^8.0.4",
     "katex": "^0.19.1",
@@ -33,11 +33,11 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "cf": "1.3.0",
-    "create-zudo-doc": "^19.2.0",
+    "cf": "1.4.0",
+    "create-zudo-doc": "^19.3.1",
     "html-validate": "^11.30.0",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
-    "wrangler": "4.176.2"
+    "wrangler": "4.177.0"
   }
 }
