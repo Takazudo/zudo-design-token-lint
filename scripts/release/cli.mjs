@@ -255,7 +255,6 @@ function planState(ctx, { current, next, base, allowed, develop }) {
   if (develop !== undefined) {
     const tip = remote['refs/heads/develop'];
     if (
-      !remote[curTag] ||
       !tip ||
       !/^[0-9a-f]{40}$/.test(develop) ||
       ctx.git('show', '-s', '--format=%P', 'HEAD') !== `${remote[mainRef]} ${develop}` ||
@@ -281,6 +280,25 @@ function planState(ctx, { current, next, base, allowed, develop }) {
     if (sha) {
       const after = ctx.git('rev-list', '--count', '--first-parent', `${sha}..HEAD`);
       bump = { sha, commitsAfter: Number(after) };
+    }
+  }
+  if (develop !== undefined) {
+    const versionAt = (ref) => JSON.parse(ctx.git('show', ref + ':package.json')).version;
+    if (
+      versionAt(remote[mainRef]) !== current ||
+      versionAt('HEAD') !== current ||
+      (!remote[curTag] &&
+        (!bump ||
+          !base ||
+          versionAt(bump.sha) !== current ||
+          ctx.run('git', ['merge-base', '--is-ancestor', bump.sha, remote[mainRef]]).code !== 0 ||
+          ctx.run('git', ['merge-base', '--is-ancestor', base, bump.sha]).code !== 0 ||
+          compareVersions(current, base.slice(1)) <= 0))
+    ) {
+      throw new ReleaseError(
+        'invalid-round',
+        'Current version must be verified on main before superseding',
+      );
     }
   }
   let packageChanged = true;

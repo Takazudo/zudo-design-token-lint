@@ -5,7 +5,9 @@ description: Explicitly resume an interrupted release by PR, run ID or version.
 
 # l-release-recover
 
-Use RELEASING.md Steps 0 and 1 and Recovery. Resolve the identifier to exactly one round.
+Use RELEASING.md Steps 0 and 1, Recovery and Cancelling. Before a PR exists resolve
+the immutable release/active claim commit and verify its owner. Preserve that claim
+through interruptions. A main merge can already have deployed docs before npm dispatch. Resolve the identifier to exactly one round.
 Reconstruct its ledger from remote branch ancestry, PR, review and run attempts, tag,
 npm version/provenance and dist-tags, GitHub Release, production run and sync PR.
 Keep the original target set, version, channel, permissions and accepted SHA. Join active work.

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname, resolve as absolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -23,6 +23,62 @@ const namePattern = /^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/i;
 const firstParty = (n) => n.startsWith('@takazudo/') || n === 'create-zudo-doc';
 const skip =
   /^(?:\..*|node_modules|dist|build|out|coverage|target|vendor|generated|cache|worktrees|__inbox|__fixtures__|fixtures?|test-results)$/;
+// Bind approval to physical files, including every ancestor. Directory times
+// are deliberately excluded because unrelated output can change them.
+function identity(stat) {
+  return [stat.dev, stat.ino, stat.birthtimeNs].map(String);
+}
+function manifestIdentity(root, path) {
+  const full = absolute(root, path);
+  const parents = [];
+  for (let dir = dirname(full); ; dir = dirname(dir)) {
+    const st = fs.lstatSync(dir, { bigint: true });
+    assert(st.isDirectory(), dir);
+    parents.push(identity(st));
+    if (dir === dirname(dir)) break;
+  }
+  const file = fs.lstatSync(full, { bigint: true });
+  assert(file.isFile() && file.nlink === 1n, full);
+  return { parents, file: identity(file), ctime: String(file.ctimeNs) };
+}
+function snapshot(manifests) {
+  return manifests.map(({ path, raw, lock, physical }) => ({ path, raw, lock, physical }));
+}
+function applyReviewed(root, roots, manifests, dirty) {
+  const handles = new Map();
+  try {
+    // Acquire every destination without truncation. Never reopen a path for writing.
+    for (const file of dirty) {
+      const path = join(root, file.path);
+      assert.deepEqual(manifestIdentity(root, file.path), file.physical);
+      const fd = fs.openSync(path, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW);
+      handles.set(file, fd);
+      const st = fs.fstatSync(fd, { bigint: true });
+      assert(st.isFile() && st.nlink === 1n);
+      assert.deepEqual(identity(st), file.physical.file);
+      assert.equal(fs.readFileSync(fd, 'utf8'), file.raw);
+    }
+    const current = inventory(root);
+    assert.deepEqual(current.roots, roots, 'lock inventory changed');
+    assert.deepEqual(
+      snapshot(current.manifests),
+      snapshot(manifests),
+      'manifest inventory changed',
+    );
+    for (const [file, fd] of handles) {
+      const bytes = Buffer.from(JSON.stringify(file.data, null, 2) + '\n');
+      let offset = 0;
+      while (offset < bytes.length) {
+        const n = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset);
+        assert(n > 0);
+        offset += n;
+      }
+      fs.ftruncateSync(fd, bytes.length);
+    }
+  } finally {
+    for (const fd of handles.values()) fs.closeSync(fd);
+  }
+}
 export function inventory(root) {
   const roots = [],
     manifests = [],
@@ -59,7 +115,7 @@ export function inventory(root) {
           fs.lstatSync(join(root, path)).nlink === 1 && lock && object(data),
           'invalid manifest or missing lock ' + path,
         );
-        manifests.push({ path, raw, data, lock: lock.dir });
+        manifests.push({ path, raw, data, lock: lock.dir, physical: manifestIdentity(root, path) });
         for (const key of ['overrides', 'resolutions', 'pnpm', 'peerDependenciesMeta'])
           if (key in data) review.push({ path, key, value: data[key] });
       } else if (/PINS\.md|generated|package\.json\./i.test(file))
@@ -316,15 +372,11 @@ export async function resolve(args, { root = '.', lookup = registry, report = au
   }
   const plan = { roots, reports, changes, review };
   plan.id = createHash('sha256')
-    .update(JSON.stringify([plan, manifests.map((f) => f.raw)]))
+    .update(JSON.stringify([plan, snapshot(manifests)]))
     .digest('hex');
   if (!dry && apply >= 0) {
     assert(token === plan.id, 'review a current plan first');
-    assert.deepEqual(inventory(root).roots, roots, 'lock inventory changed');
-    for (const { path, raw } of dirty)
-      assert(fs.readFileSync(join(root, path), 'utf8') === raw, 'changed manifest');
-    for (const { path, data } of dirty)
-      fs.writeFileSync(join(root, path), JSON.stringify(data, null, 2) + '\n');
+    applyReviewed(root, roots, manifests, dirty);
   }
   return plan;
 }

@@ -6,7 +6,7 @@ import { join, dirname, resolve as absolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { check, names } from './check.mjs';
 import { resolve, parseReport, choose, inventory } from './resolve-bumps.mjs';
-import { gates, freezeRound, deliver, bindMerge } from './round.mjs';
+import { gates, freezeRound, deliver, bindMerge, claimDecision } from './round.mjs';
 import { yaml } from './dependencies.mjs';
 const read = (p) => fs.readFileSync(p, 'utf8');
 const write = (p, v) => {
@@ -71,6 +71,34 @@ test('ordinary files, all aliases and arguments, clean generation without HOME',
   const extra = join(root, '.codex/skills/other/SKILL.md');
   write(extra, '---\nname: other\n"name": l-release\n---\n');
   assert.notEqual(run(), 0);
+  fs.unlinkSync(extra);
+  const nested = join(root, 'doc/.codex/skills/other/SKILL.md');
+  for (const header of [
+    'name: l-release',
+    '"name": "l-release"',
+    '{ # comment\n  name: l-release,\n  description: example\n}',
+    '  name: l-release # hidden\n  description: text',
+    'name: >-\n  l-release',
+  ]) {
+    write(nested, '---\n' + header + '\n---\n');
+    assert.notEqual(run(), 0, header);
+  }
+  write(nested, '---\n{ # unrelated\n name: other, description: "example"\n}\n---\n');
+  assert.equal(run(), 0);
+  for (const at of [
+    nested,
+    dirname(nested),
+    join(root, 'doc/.codex/skills'),
+    join(root, 'doc/.codex'),
+  ]) {
+    fs.renameSync(at, at + '.saved');
+    fs.symlinkSync(at + '.saved', at);
+    assert.notEqual(run(), 0);
+    fs.unlinkSync(at);
+    fs.renameSync(at + '.saved', at);
+  }
+  write(join(root, 'fixtures/.agents/skills/l-release/SKILL.md'), 'fixture');
+  assert.equal(run(), 0);
 });
 test('public boundaries', () => {
   const config = read('doc/zfb.config.ts');
@@ -222,7 +250,8 @@ test('actual branch filters and all release checks, age policy', () => {
   assert(accepts('@takazudo/new', 1) && accepts('normal', 25));
   for (const n of ['@other/new', 'create-new', 'create-zudo-doc']) assert(!accepts(n, 1));
 });
-const head = 'a'.repeat(40),
+const claimId = 'f'.repeat(40),
+  head = 'a'.repeat(40),
   base = 'b'.repeat(40),
   develop = 'c'.repeat(40),
   accepted = 'd'.repeat(40);
@@ -232,7 +261,7 @@ const targets = ['one', 'two'].map((n) => ({
   channel: 'latest',
 }));
 function evidence(headSha = head) {
-  const round = freezeRound({ head: headSha, base, develop, targets });
+  const round = freezeRound({ head: headSha, base, develop, targets, claimId });
   const proof = { head: headSha, base };
   const pr = {
     ...proof,
@@ -272,6 +301,7 @@ function writer(t) {
   };
   return {
     states,
+    activeClaim: () => claimId,
     calls,
     submit,
     metadata: (target) => {
@@ -358,4 +388,101 @@ test('interrupted second target, unknown state and metadata-only recovery', asyn
   io.states.get(first.name).finalized = false;
   await deliver(binding, facts, io);
   assert.deepEqual(io.calls, [first.name, second.name, 'metadata']);
+});
+test('apply checks every manifest and ancestor before writing anything', async (t) => {
+  for (const swap of ['link', 'identity', 'directory', 'added', 'path']) {
+    const root = fixture(t),
+      doc = join(root, 'doc'),
+      path = join(doc, 'package.json');
+    const raw = JSON.stringify({ dependencies: { '@takazudo/a': '1.0.0' } });
+    write(join(root, 'pnpm-lock.yaml'), 'lock');
+    write(join(root, 'package.json'), raw);
+    write(path, raw);
+    const plan = await resolve([], { root, lookup: () => metadata() });
+    const lookup = () => {
+      if (swap === 'added') write(join(root, 'extra/package.json'), {});
+      if (swap === 'identity') {
+        fs.renameSync(path, path + '.old');
+        write(path, raw);
+      }
+      if (swap === 'directory') {
+        fs.renameSync(doc, doc + '.old');
+        fs.mkdirSync(doc);
+        fs.renameSync(doc + '.old/package.json', path);
+      }
+      if (swap === 'path') fs.renameSync(doc, join(root, 'other'));
+      if (swap === 'link') {
+        fs.renameSync(doc, join(root, 'fixtures'));
+        fs.symlinkSync('fixtures', doc);
+      }
+      return metadata();
+    };
+    await assert.rejects(resolve(['--apply', plan.id], { root, lookup }), swap);
+    assert.equal(read(join(root, 'package.json')), raw);
+    assert.equal(read(swap === 'path' ? join(root, 'other/package.json') : path), raw);
+  }
+});
+
+test('durable claim survives writer interruption and requires verified cancellation or completion', async (t) => {
+  const remote = join(fixture(t), 'active');
+  const owner = 'release-owner';
+  const claim = { id: claimId, base, develop, owner, repo: 'Takazudo/zudo-design-token-lint' };
+  fs.writeFileSync(remote, JSON.stringify(claim), { flag: 'wx' });
+  assert.throws(() => fs.writeFileSync(remote, 'another writer', { flag: 'wx' }), {
+    code: 'EEXIST',
+  });
+  const facts = {
+    remote: JSON.parse(read(remote)),
+    actor: owner,
+    verifiedOwner: owner,
+    activeWriter: false,
+    pendingRuns: false,
+    openPR: false,
+    merged: false,
+    tagAbsent: true,
+    registryAbsent: true,
+    neverSubmitted: true,
+    main: base,
+    authorizationId: claimId,
+    action: 'resume',
+  };
+  assert.equal(claimDecision(claim, facts), 'resume');
+  facts.action = 'cancel';
+  assert.equal(claimDecision(claim, facts), 'cancel');
+  for (const bad of [
+    { actor: 'stranger' },
+    { verifiedOwner: null },
+    { authorizationId: head },
+    { remote: { ...claim, id: head } },
+    { activeWriter: true },
+    { pendingRuns: true },
+    { openPR: true },
+    { neverSubmitted: undefined },
+    { registryAbsent: false },
+    { tagAbsent: false },
+    { merged: true, accepted },
+  ])
+    assert.throws(() => claimDecision(claim, { ...facts, ...bad }));
+  const after = {
+    ...facts,
+    merged: true,
+    accepted,
+    docs: { sha: accepted, deploy: 'success', smoke: true },
+    targetsReconciled: true,
+    syncVerified: true,
+  };
+  assert.equal(claimDecision(claim, after), 'complete');
+  for (const bad of [
+    { docs: { ...after.docs, sha: head } },
+    { docs: { ...after.docs, smoke: false } },
+    { targetsReconciled: false },
+    { syncVerified: false },
+  ])
+    assert.throws(() => claimDecision(claim, { ...after, ...bad }));
+  const { round, facts: proof } = evidence();
+  const io = writer(t);
+  io.activeClaim = () => head;
+  await assert.rejects(deliver(bindMerge(round, proof), proof, io));
+  assert.deepEqual(io.calls, []);
+  assert.deepEqual(JSON.parse(read(remote)), claim);
 });

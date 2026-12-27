@@ -16,7 +16,42 @@ export const gates = [
 ];
 const sha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const repo = 'Takazudo/zudo-design-token-lint';
-export function freezeRound({ base, head, develop, targets }) {
+// The durable release/active ref points to a unique ledger commit, never just main.
+export function claimDecision(claim, facts) {
+  const { id, owner, base, develop } = claim;
+  assert(
+    sha(id) &&
+      sha(base) &&
+      sha(develop) &&
+      id !== base &&
+      typeof owner === 'string' &&
+      owner.trim(),
+  );
+  assert.equal(claim.repo, repo);
+  assert.deepEqual(facts.remote, claim, 'claim changed');
+  assert.equal(facts.verifiedOwner, owner);
+  assert.equal(facts.actor, owner);
+  assert.equal(facts.activeWriter, false);
+  assert.equal(facts.pendingRuns, false);
+  assert.equal(facts.openPR, false);
+  if (facts.merged === true) {
+    assert(sha(facts.accepted));
+    assert.deepEqual(facts.docs, { sha: facts.accepted, deploy: 'success', smoke: true });
+    assert.equal(facts.targetsReconciled, true);
+    assert.equal(facts.syncVerified, true);
+    return 'complete';
+  }
+  assert.equal(facts.merged, false);
+  assert.equal(facts.tagAbsent, true);
+  assert.equal(facts.registryAbsent, true);
+  assert.equal(facts.neverSubmitted, true);
+  assert.equal(facts.main, base);
+  assert.equal(facts.authorizationId, id);
+  assert(['cancel', 'resume'].includes(facts.action));
+  return facts.action;
+}
+export function freezeRound({ base, head, develop, targets, claimId }) {
+  assert(sha(claimId) && claimId !== base);
   assert([base, head, develop].every(sha) && Array.isArray(targets) && targets.length);
   const names = new Set();
   const destinations = targets.map(({ name, version, channel }) => {
@@ -29,7 +64,14 @@ export function freezeRound({ base, head, develop, targets }) {
     );
     return Object.freeze({ name, version, channel });
   });
-  return Object.freeze({ repo, base, head, develop, targets: Object.freeze(destinations) });
+  return Object.freeze({
+    repo,
+    base,
+    head,
+    develop,
+    claimId,
+    targets: Object.freeze(destinations),
+  });
 }
 export function admit(round, pr) {
   if (pr.baseRef !== 'main' || pr.kind !== 'release') return false;
@@ -63,6 +105,7 @@ export async function deliver(binding, evidence, io) {
   const claim = await io.create(repo);
   if (!claim) return 'join';
   try {
+    assert.equal(await io.activeClaim(), round.claimId);
     const operations = [];
     for (const target of round.targets) {
       const observed = await io.read(target);
@@ -77,6 +120,7 @@ export async function deliver(binding, evidence, io) {
       }
     }
     for (const [action, target] of operations) {
+      assert.equal(await io.activeClaim(), round.claimId);
       await io[action](target, candidate);
       const final = await io.read(target);
       assert(

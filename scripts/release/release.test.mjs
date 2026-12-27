@@ -1509,6 +1509,30 @@ describe('plan in a real repository', () => {
     expect(superseded.out).toMatch(/2\.1\.1 → 2\.1\.2/);
   });
 
+  it('requires a separate supersede decision for a verified untagged main bump and frozen round', () => {
+    const { git, bump, commit, plan } = repo();
+    bump('2.1.1');
+    git('push', 'origin', 'main');
+    git('switch', '-c', 'develop');
+    commit('src/b.ts', 'b', 'fix: b');
+    git('push', 'origin', 'develop');
+    const D = git('rev-parse', 'HEAD');
+    git('switch', 'main');
+    git('merge', '--no-ff', D, '-m', 'Merge round');
+    const args = ['--develop', D];
+    expect(plan(...args).out).toContain('decision=hold');
+    expect(plan(...args, '--supersede').out).toContain('decision=proceed');
+    expect(plan(...args, '--supersede', '--confirm').out).toContain('decision=confirm');
+    expect(plan(...args, '--supersede', '--arg', 'major').out).toContain('decision=proceed');
+    git('switch', 'develop');
+    bump('2.1.2');
+    git('push', 'origin', 'develop');
+    const changed = git('rev-parse', 'HEAD');
+    git('switch', '-c', 'round', 'origin/main');
+    git('merge', '--no-ff', changed, '-m', 'Merge changed version');
+    expect(plan('--develop', changed, '--supersede').code).not.toBe(0);
+  });
+
   it('refuses unmerged work, but resumes a bump that is not on main yet', () => {
     const { commit, bump, git, plan } = repo();
     commit('src/b.ts', 'b', 'feat: unreviewed');

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { join, relative, dirname, sep } from 'node:path';
 import assert from 'node:assert/strict';
@@ -73,33 +74,53 @@ Stop if missing. Forward all arguments unchanged, including flags, order and quo
       assert.equal(read(p), expected, p);
     }
   }
-  for (const client of ['agents', 'claude', 'grok', 'codex']) {
-    const dir = `.${client}/skills`;
-    if (!stat('.' + client)) continue;
-    assert(stat('.' + client).isDirectory());
-    if (!stat(dir)) continue;
-    assert(stat(dir).isDirectory());
-    for (const d of fs.readdirSync(dir)) {
-      const path = pathFor(client, d);
-      if (entries.has(path)) continue;
-      assert(stat(join(dir, d)).isDirectory(), path);
-      assert(![...names, ...aliases].includes(d.toLowerCase()), path);
-      if (stat(path)) {
-        const header = read(path).split(/^---\s*$/m)[1] ?? '';
-        // Extra registrations must have a single literal name. Reject YAML
-        // aliases, escaped or quoted keys and duplicate declarations.
-        const lines = header.trim().split('\n');
-        assert(
-          lines.every((line) => /^[a-z][a-z0-9-]*:/.test(line) || /^ +/.test(line)),
-          path,
-        );
-        const declared = lines.filter((line) => line.startsWith('name:'));
-        assert(declared.length === 1 && /^name: [a-z0-9-]+$/.test(declared[0]), path);
-        assert(![...names, ...aliases].includes(declared[0].slice(6)), path);
-      }
-    }
-  }
+  scanScopes('.', entries);
   return entries;
 }
 if (import.meta.main)
   console.log(check(process.argv.includes('--write')).size, 'skill entries checked');
+
+// Parse extra registrations with the installed workspace parser only when
+// present. The clean canonical checkout needs no packages for generation.
+function checkExtra(path) {
+  const match = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(read(path));
+  assert(match, path);
+  const dir = fs.realpathSync(
+    new URL('../../doc/node_modules/@takazudo/zudo-doc', import.meta.url),
+  );
+  const yaml = createRequire(dir + '/package.json')('yaml');
+  const header = yaml.parse(match[1], { uniqueKeys: true, merge: true });
+  assert(typeof header?.name === 'string' && header.name.trim(), path);
+  assert(![...names, ...aliases].includes(header.name.trim().toLowerCase()), path);
+}
+function scanSkills(dir, entries) {
+  assert(stat(dir)?.isDirectory(), dir);
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, item.name);
+    assert(!item.isSymbolicLink(), path);
+    if (item.isDirectory()) {
+      const entry = join(path, 'SKILL.md');
+      if (!entries.has(entry))
+        assert(![...names, ...aliases].includes(item.name.toLowerCase()), path);
+      scanSkills(path, entries);
+    } else if (item.name.toLowerCase() === 'skill.md' && !entries.has(path)) checkExtra(path);
+  }
+}
+function scanScopes(dir, entries) {
+  if (dir !== '.' && stat(join(dir, '.git'))) return;
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, item.name);
+    if (/^\.(agents|claude|codex|grok)$/i.test(item.name)) {
+      assert(item.isDirectory(), path);
+      const skills = join(path, 'skills');
+      if (stat(skills)) scanSkills(skills, entries);
+    } else if (
+      item.isDirectory() &&
+      !/^(?:\.git|node_modules|fixtures?|__fixtures__|templates?|examples?|vendor|dist|build|coverage|worktrees|\.zfb.*|\.wrangler|\.cloudflare|\.zudo-doc|docs-v\d.*)$/.test(
+        item.name,
+      )
+    ) {
+      scanScopes(path, entries);
+    }
+  }
+}

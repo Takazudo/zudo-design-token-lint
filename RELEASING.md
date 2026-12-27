@@ -169,11 +169,28 @@ sync-independent changes. If no destination needs delivery, stop.
 For a package proposal on this merge append `--develop "$D"` to every Step 2 plan (Git 2.38+).
 It verifies both parents, exact merge tree and develop ancestry. Keep the ordinary main plan
 for resume detection. Judge combined compatibility against the actual last verified delivery.
-Hold on discrepancies. For docs-only work show the scope proposal and honor `--confirm` before claiming. After the decision and before editing, claim the single shared round
-by creating `refs/heads/release/active` at M using GitHub create-ref (POST git/refs, never
-update). One writer wins. On conflict re-read and join the existing ledger, never submit again.
-Stop on ambiguous ownership. Include M and D in the PR description. Keep the claim until
-all targets and sync are verified. Only its owner may remove the unchanged claim.
+Hold on discrepancies. If main has a verified untagged bump, default to resume or hold.
+Only after the owner explicitly selects a new version over that exact bump and the prior
+ledger is reconciled, pass `plan --develop "$D" --supersede`. Never infer supersede from
+a new round request. Require the same current version at main and the merge, verified
+bump ancestry, no prior submission, absent registry version and tag. Other holds still apply.
+For docs-only work show the scope proposal and honor `--confirm` before claiming.
+
+### Durable claim before the PR
+
+After the decision and before edits, create a unique ledger commit C with M as sole parent
+and M's unchanged tree (GitHub Git data API). Record a fresh round UUID, authenticated owner
+login, repository, M, D, destination set, last deliveries, version/channel or skip reasons and
+authorization reference in its message. Use only public-safe evidence. Create
+`refs/heads/release/active` at C with POST git/refs, never update it. A local draft or an
+unreferenced commit is no claim. One writer wins. On conflict or ambiguous response, read the
+remote ref and ledger, join matching work read-only or stop. Never submit again.
+
+Verify creator identity against authenticated repository activity and the owner's authorization,
+never just commit text. Keep C immutable and separate from the release branch. Include C, M and D
+in the PR and retain C in every recovery record. Recheck the exact ref, owner, destination set
+and run evidence before each write. A short writer lock ending never releases this durable claim.
+Only the verified owner may retire the unchanged claim after completion or verified cancellation.
 
 ## Step 2 — Propose the version and decide (non-mutating)
 
@@ -458,11 +475,23 @@ outputs, so it cannot notice that npm already has the version. Before retrying a
 
 ## Cancelling
 
-- **Before Step 7:** nothing is published. Delete a local, unpushed tag with `git tag -d`. If the
-  bump commit is still `main`'s tip, revert it (`git revert`, then integrate via 5b).
-  Otherwise leave it: the next release supersedes it.
-- **After Step 7:** treat the version as live. Do not delete remote tags. Retraction
-  (`npm deprecate`) is the owner's decision.
+Use the claim checks in `scripts/agent-workflows/round.mjs` (claimDecision). Re-read the remote
+claim immediately before retiring it. Stop on missing evidence, ownership ambiguity or a different
+commit, even at the same M. Never take over a claim based on age.
+
+- **Abandoned before a PR or cancelled before merge.** Verify the original owner, immutable C
+  and explicit owner instruction naming C to resume or cancel. Check all open and closed PRs,
+  release branches, main ancestry, runs and attempts, tag, registry and provenance. Require unchanged
+  M, no active writer, pending run or open PR, no merge, absent tag and version and positive
+  no-submit evidence. If a PR exists, coordinate with its owner first. For resume reuse C, M, D,
+  permissions and destinations. For cancellation retain the ledger and decision in the tracking
+  record before the owner removes only the unchanged active ref. Preserve unrelated work.
+- **After merging to main**, even before Step 7, production docs deploy automatically. Treat docs
+  as potentially live. Reconcile exact accepted SHA, Deploy docs run, production smoke and sync.
+  Park failed or unknown results. Never undo main directly. Use a reviewed corrective PR if needed
+  and verify its own production run. Separately reconcile npm, tag and metadata. If npm was never
+  submitted record the owner-approved skip with evidence. Keep C until all destinations and sync
+  are verified. Never delete remote tags. Retraction (`npm deprecate`) is the owner's decision.
 
 ## npm trusted publisher (owner settings)
 
