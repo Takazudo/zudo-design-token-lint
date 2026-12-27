@@ -73,7 +73,7 @@ export default defineConfig(
     // gitignored build output that docSources regenerates into the DEFAULT
     // docsDir on every build, and that generator is version-unaware —
     // copying it in would commit build output and freeze a stale mirror of the
-    // repo's .claude/. So snapshots carry no Claude section; headerNav marks
+    // public guide. So snapshots carry no Claude section; headerNav marks
     // Claude `versioned: false`, and version switchers disable its unavailable
     // archive destinations instead of emitting active links to them.
     //
@@ -108,13 +108,21 @@ export default defineConfig(
         banner: 'unmaintained',
       },
     ],
-    // Hybrid repo: this doc-app lives in `doc/` (cwd at build), while zdtl's
-    // Claude resources live at the REPO ROOT, one level up. docSources paths
-    // resolve from the doc-app root, so `root` points one level up at the
-    // repo-root `.claude/`, and `scanRoot` ".." makes CLAUDE.md discovery
-    // cover the whole repo (root CLAUDE.md, doc/CLAUDE.md, ...). Output lands
-    // under /docs/claude/ (instructions/, skills/, ...).
-    docSources: [{ id: 'claude', preset: 'claude-code', root: '../.claude', scanRoot: '..' }],
+    // Publish only curated content. Never scan agent instructions or wrappers.
+    docSources: [
+      {
+        id: 'claude',
+        title: 'Claude Code',
+        mappings: [
+          {
+            id: 'instructions',
+            root: 'public-guide',
+            include: ['instructions.md'],
+            format: 'markdown',
+          },
+        ],
+      },
+    ],
     defaultLocaleOnlyPrefixes: ['/docs/claude/'],
     footer: {
       links: [],

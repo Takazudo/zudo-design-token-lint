@@ -1,6 +1,6 @@
 # Pull request quality checks and preview deployment for the doc site.
 #
-# Triggered on PRs targeting `main` or any `base/**` branch (the latter are
+# Triggered on PRs targeting `main`, `develop` or any `base/**` branch (the latter are
 # /x-wt-teams sweep stacks — each stacked PR gets a real Workers preview
 # deployment before it lands on `main`). The pipeline:
 #   1. Template drift check (needs pnpm install — create-zudo-doc devDep)
@@ -27,6 +27,7 @@ on:
   pull_request:
     branches:
       - main
+      - develop
       - 'base/**'
 
 concurrency:

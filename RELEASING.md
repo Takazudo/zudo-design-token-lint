@@ -1,9 +1,7 @@
 # Releasing `@takazudo/zudo-design-token-lint`
 
 This is the **single canonical release procedure**, for a human, Claude Code and Codex, local or
-Cloud. The agent entry point is the `l-make-release` skill: `.claude/skills/l-make-release/`, which
-Codex finds through the symlink `.agents/skills/l-make-release`. `.agents/skills/make-release/` is an
-alias for it. The skill only points here.
+Cloud. Read `.agents/skills/l-release/SKILL.md`. Both `l-make-release` and `make-release` forward all arguments.
 
 The procedure needs nothing outside this repository: no personal/global skills, no fixed local
 paths, no npm login, no npm token. Deterministic logic lives in `scripts/release/cli.mjs`
@@ -13,7 +11,7 @@ here.
 
 ## Authority: autonomous by default, `--confirm` opt-in
 
-Asking for a release (`/l-make-release`, or the same request in words) authorizes that one release
+Asking for a release (`/l-release`, or the same request in words) authorizes that one release
 from version judgment to the verified npm publish and GitHub Release. Do not stop to ask about an
 ordinary version, the release PR, the tag, the dispatch or the publish. Print the proposal so that it
 can be seen, then go on.
@@ -112,7 +110,7 @@ successful clone does **not** imply push, tag or dispatch rights.
 
 | Capability                               | Use                                                                 |
 | ---------------------------------------- | ------------------------------------------------------------------- |
-| push to `main`                           | direct commit (Step 5a)                                             |
+| push to `main`                           | PR integration (Step 5b)                                             |
 | push branches / open PRs, no `main` push | PR integration (Step 5b)                                            |
 | `release.yml` dispatch (gh or MCP)       | `release.yml` initiation (Step 7b), the default for agents          |
 | none of the above                        | prepare the PR / proposal; the owner dispatches from the Actions UI |
@@ -150,6 +148,32 @@ miss commits, and a checkout with unmerged commits, because they would be releas
   the Releases page) → this is not a new release. Use [Recovery](#recovery).
 - `node scripts/release/cli.mjs candidate` summarizes all of this read-only: it reports `new` or
   `resume`, the SHA, the registry state and CI.
+
+### Freeze one round after resume checks
+
+Check open and merged PRs, branches, tags, runs, releases, registry and sync state first.
+Resume any incomplete round via l-release-recover. Record a ledger on the release PR
+(with a local draft until created) keyed by repository and destination. Include authorization,
+scope, last verified delivery SHA for each channel and docs, frozen main M and develop D,
+included commits, checks, approvals, run IDs and attempts, version and individual outcomes.
+Do not start another round while any destination overlaps.
+
+For a new round fetch both refs and tags explicitly. Show `git log "$M..$D"` and diff per
+destination. Stop on out-of-scope work, conflicts, absent develop or uncertain prior delivery.
+In a disposable local branch from M merge **only** D with `git merge --no-ff --no-edit "$D"`.
+This is local proposal preparation only, before any shared changes or edits. Keep later commits
+out. Run l-release-audit. If no package impact, record npm skipped with reason, omit version,
+tag and publish steps. Docs production runs automatically on **every** main push, including
+sync-independent changes. If no destination needs delivery, stop.
+
+For a package proposal on this merge append `--develop "$D"` to every Step 2 plan (Git 2.38+).
+It verifies both parents, exact merge tree and develop ancestry. Keep the ordinary main plan
+for resume detection. Judge combined compatibility against the actual last verified delivery.
+Hold on discrepancies. For docs-only work show the scope proposal and honor `--confirm` before claiming. After the decision and before editing, claim the single shared round
+by creating `refs/heads/release/active` at M using GitHub create-ref (POST git/refs, never
+update). One writer wins. On conflict re-read and join the existing ledger, never submit again.
+Stop on ambiguous ownership. Include M and D in the PR description. Keep the claim until
+all targets and sync are verified. Only its owner may remove the unchanged claim.
 
 ## Step 2 — Propose the version and decide (non-mutating)
 
@@ -191,8 +215,8 @@ and changelog cover everything since then. For everything else it is the newest 
 
 ## Step 3 — Bump + bilingual changelog
 
-1. Set `version` in the root `package.json`. The doc site is never published or versioned.
-2. Read `doc/src/content/CLAUDE.md`, then write both of these, matching the newest existing pair:
+1. Set `version` in the root `package.json`. The doc workspace is never published to npm.
+2. Read `doc/src/content/AGENTS.md`, then write both of these, matching the newest existing pair:
    - `doc/src/content/docs/changelog/v<version>.mdx` (EN)
    - `doc/src/content/docs-ja/changelog/v<version>.mdx` (JA)
 
@@ -216,22 +240,31 @@ pnpm test && pnpm lint && bash scripts/check-pack.sh && pnpm build:doc
 node scripts/release/cli.mjs release-notes --version <version>   # must print the EN body
 ```
 
-If anything fails, stop. Nothing has left the machine yet.
+If anything fails, stop. Keep the claim for recovery and record the failure.
 
 ## Step 5 — Integrate the release commit into `main`
 
 One atomic commit: `chore(release): bump to v<version>` containing `package.json`, both changelog
 files, and `doc/zfb.config.ts` if Step 3.3 changed it.
 
-- **5a. Direct (push permitted):** `git push origin main`.
-- **5b. PR (no direct push):** push branch `release/v<version>` (never reuse a branch name) and open a
-  PR to `main`. Merge it with a regular merge once its checks are green. Its approval, if branch
-  protection requires one, is a real gate; do not add one of your own.
+Repair missing README, guides, examples and bilingual notes on the temporary branch.
+Regenerate derived output and run root and doc gates. Re-audit the final diff and artifact.
+For a site-only round use a unique release branch and omit the bump commit.
 
-Then fix the candidate: the exact commit that will be released.
+- **5b. PR:** push the prepared branch as `release/v<version>` for npm, open a PR to
+  `main` and use a regular merge only under the original authorization. Require current
+  review and protections plus green test-and-build (24.x), test-and-build (26.x),
+  Template Drift Check, Pin Parity Check, Format Check, Type Check, Build Site,
+  HTML validate, Build Doc History and Preview Deploy. No skipped or missing results.
+  Re-read the PR, exact head, base M and approvals immediately before merge. Any change
+  including bot commits invalidates evidence. Repeat scope, audit, approval and tests.
+  Verify the accepted merge SHA and both parents. Follow delivery verification below
+  for every round, even if npm was skipped.
+
+For site-only work go directly to Complete delivery and sync. For npm fix the candidate: the exact commit that will be released.
 
 ```bash
-node scripts/release/cli.mjs candidate      # read-only; git + public registry, gh optional
+node scripts/release/cli.mjs candidate --sha "$ACCEPTED_MERGE_SHA"      # read-only; git + public registry, gh optional
 ```
 
 `candidate` fetches `origin/main` and picks its **head** as the fixed candidate SHA. The one
@@ -352,6 +385,16 @@ Report each of these:
 - the GitHub Release outcome;
 - `https://www.npmjs.com/package/@takazudo/zudo-design-token-lint`.
 
+### Complete delivery and sync
+
+Confirm the production Deploy docs run for the accepted SHA, smoke changed EN/JA paths and
+links on the production site and record results. For npm verify exact version and workflow
+provenance, Git tag SHA, latest and next after cleanup, and matching GitHub Release.
+Record each success or unresolved step separately. Never roll back another destination.
+Once verified, fetch current develop and main again. Open a history-preserving sync PR from
+main into develop, preserving concurrent work. Require current review and green PR checks
+and verify ancestry after normal merge. Sync never publishes. Record completion in the ledger.
+
 ## Dist-tag policy
 
 - Stable `X.Y.Z` publishes to `latest`. Prereleases (`-next.N`, `-beta.N`, `-rc.N`) publish to
@@ -383,7 +426,7 @@ Start a **fresh** run on the tag: `gh workflow run publish.yml --ref v<version>`
 `run_workflow` (workflow `publish.yml`, ref `v<version>`), or `release.yml` with the tag's own SHA
 (resume mode). "Re-run all jobs"
 on the old run is equivalent, but do **not** use "Re-run failed jobs": that reuses the old admission
-outputs, so it cannot notice that npm already has the version. A fresh run is always safe:
+outputs, so it cannot notice that npm already has the version. Before retrying an absent version require positive evidence the prior run never submitted. Otherwise park and reconcile registry visibility.
 
 | Registry state of `<version>`               | What the run does                                                                     |
 | ------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -404,7 +447,7 @@ outputs, so it cannot notice that npm already has the version. A fresh run is al
   **new** version. Do not move a pushed tag.
 - **"cannot publish over previously published version" right after another run published:** the
   registry CDN can briefly answer 404 for a version that has just been published, so admission
-  saw `absent`. This failure is safe, because nothing is overwritten. Re-dispatch, and the new run
+  saw `absent`. This failure is safe, because nothing is overwritten. Verify matching publication first, then re-dispatch so the new run
   takes the `published` path.
 - **npm accepted the publish but a later publish-job step failed** (for example the visibility
   check timed out): the report says "published now via OIDC, but a later publish-job step failed".
@@ -416,7 +459,7 @@ outputs, so it cannot notice that npm already has the version. A fresh run is al
 ## Cancelling
 
 - **Before Step 7:** nothing is published. Delete a local, unpushed tag with `git tag -d`. If the
-  bump commit is still `main`'s tip, revert it (`git revert`, then integrate via 5a or 5b).
+  bump commit is still `main`'s tip, revert it (`git revert`, then integrate via 5b).
   Otherwise leave it: the next release supersedes it.
 - **After Step 7:** treat the version as live. Do not delete remote tags. Retraction
   (`npm deprecate`) is the owner's decision.
