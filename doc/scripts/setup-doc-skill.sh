@@ -41,7 +41,7 @@ REPO_ROOT="$(git -C "$DOC_DIR" worktree list | head -1 | awk '{print $1}')"
 # `doc/`), so it is never created under `doc/.claude`.
 SKILL_DIR="$REPO_PARENT/.claude/skills/$SKILL_NAME"
 DOCS_DIR="$DOC_DIR/src/content/docs"
-CONTENT_CLAUDE_MD="$DOC_DIR/src/content/CLAUDE.md"
+CONTENT_CLAUDE_MD="$DOC_DIR/src/content/AGENTS.md"
 GLOBAL_SKILLS_DIR="$HOME/.claude/skills"
 
 # Validate docs directory exists
@@ -130,7 +130,7 @@ The user has new information and wants to add or update documentation in this re
    the topic. Read them to understand what is already covered.
 3. **Decide create vs update**: If an existing article covers the topic, update
    it. Otherwise, create a new \`.mdx\` file in the appropriate subdirectory.
-4. **Write the content**: Follow the doc-authoring rules in \`doc/src/content/CLAUDE.md\`:
+4. **Write the content**: Follow the doc-authoring rules in \`doc/src/content/AGENTS.md\`:
    - Required frontmatter: \`title\` (string). Always set \`sidebar_position\`.
      Optional: \`description\`, \`sidebar_label\`, \`tags\`, etc.
    - Do NOT use \`# h1\` in content — the frontmatter \`title\` renders as h1.

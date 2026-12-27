@@ -205,7 +205,7 @@ function reportApiFailure(ctx, { action, res, candidate, control, prefix }) {
 
 // Release state that `plan` needs besides the commit range. Reads the remote, so
 // a checkout without tags, history or the newest main cannot give a wrong verdict.
-function planState(ctx, { current, next, base, allowed }) {
+function planState(ctx, { current, next, base, allowed, develop }) {
   const curTag = `refs/tags/v${current}`;
   const nextTag = `refs/tags/v${next}`;
   const nextBranch = `refs/heads/release/v${next}`;
@@ -213,7 +213,16 @@ function planState(ctx, { current, next, base, allowed }) {
   const baseTag = `refs/tags/${base ?? `v${current}`}`;
   const remote = Object.fromEntries(
     ctx
-      .git('ls-remote', 'origin', mainRef, curTag, baseTag, nextTag, nextBranch)
+      .git(
+        'ls-remote',
+        'origin',
+        mainRef,
+        curTag,
+        baseTag,
+        nextTag,
+        nextBranch,
+        ...(develop ? ['refs/heads/develop'] : []),
+      )
       .split('\n')
       .filter(Boolean)
       .map((l) => l.split('\t').reverse()),
@@ -243,7 +252,19 @@ function planState(ctx, { current, next, base, allowed }) {
   }
   // Only merged work is released; the one exception is a pending bump commit itself.
   const unmerged = Number(ctx.git('rev-list', '--count', `${remote[mainRef]}..HEAD`));
-  if (unmerged > (remote[curTag] ? 0 : 1)) {
+  if (develop !== undefined) {
+    const tip = remote['refs/heads/develop'];
+    if (
+      !tip ||
+      !/^[0-9a-f]{40}$/.test(develop) ||
+      ctx.git('show', '-s', '--format=%P', 'HEAD') !== `${remote[mainRef]} ${develop}` ||
+      ctx.run('git', ['merge-base', '--is-ancestor', develop, tip]).code !== 0 ||
+      ctx.git('rev-parse', 'HEAD^{tree}') !==
+        ctx.git('merge-tree', '--write-tree', remote[mainRef], develop)
+    ) {
+      throw new ReleaseError('invalid-round', 'Expected clean merge of main and frozen develop');
+    }
+  } else if (unmerged > (remote[curTag] ? 0 : 1)) {
     throw new ReleaseError(
       'unmerged-commits',
       `HEAD has ${unmerged} commit(s) that are not on origin/${RELEASE_BRANCH}; release from ${RELEASE_BRANCH}`,
@@ -259,6 +280,25 @@ function planState(ctx, { current, next, base, allowed }) {
     if (sha) {
       const after = ctx.git('rev-list', '--count', '--first-parent', `${sha}..HEAD`);
       bump = { sha, commitsAfter: Number(after) };
+    }
+  }
+  if (develop !== undefined) {
+    const versionAt = (ref) => JSON.parse(ctx.git('show', ref + ':package.json')).version;
+    if (
+      versionAt(remote[mainRef]) !== current ||
+      versionAt('HEAD') !== current ||
+      (!remote[curTag] &&
+        (!bump ||
+          !base ||
+          versionAt(bump.sha) !== current ||
+          ctx.run('git', ['merge-base', '--is-ancestor', bump.sha, remote[mainRef]]).code !== 0 ||
+          ctx.run('git', ['merge-base', '--is-ancestor', base, bump.sha]).code !== 0 ||
+          compareVersions(current, base.slice(1)) <= 0))
+    ) {
+      throw new ReleaseError(
+        'invalid-round',
+        'Current version must be verified on main before superseding',
+      );
     }
   }
   let packageChanged = true;
@@ -1001,13 +1041,13 @@ const commands = {
   // whether the release may continue without asking (exit 0) or not (exit 3).
   plan(ctx, { flags, pos }) {
     const unknown = Object.keys(flags).filter(
-      (k) => !['arg', 'confirm', 'supersede', 'json'].includes(k),
+      (k) => !['arg', 'confirm', 'supersede', 'json', 'develop'].includes(k),
     );
     const switches = [flags.confirm, flags.supersede, flags.json];
     if (unknown.length || pos.length || !switches.every((v) => v === undefined || v === 'true')) {
       throw new ReleaseError(
         'usage',
-        'plan takes only --arg "<level>", --confirm, --supersede and --json. Pass the level with --arg; the others take no value',
+        'plan takes only --develop SHA, --arg "<level>", --confirm, --supersede and --json. Pass the level with --arg; the others take no value',
       );
     }
     const confirm = flags.confirm === 'true';
@@ -1039,7 +1079,13 @@ const commands = {
       commits,
       lastStable: stableTags[0]?.slice(1) ?? null,
     });
-    const state = planState(ctx, { current, next: next.version, base, allowed });
+    const state = planState(ctx, {
+      current,
+      next: next.version,
+      base,
+      allowed,
+      develop: flags.develop,
+    });
     const verdict = decideRelease({
       current,
       arg,
@@ -1257,7 +1303,7 @@ const commands = {
 
   help(ctx) {
     ctx.out(`usage: node scripts/release/cli.mjs <command> [--flags]
-  plan [--arg "<major|minor|patch|next [level]|stable>"] [--confirm] [--supersede] [--json]
+  plan [--develop SHA] [--arg "<major|minor|patch|next [level]|stable>"] [--confirm] [--supersede] [--json]
       non-mutating proposal + decision. Exit 0: decision=proceed|resume, continue without asking.
       Exit 3: decision=confirm (--confirm was given) or hold; change nothing until answered.
       --supersede: the user chose a new version over an untagged bump.

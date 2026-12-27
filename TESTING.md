@@ -1,7 +1,7 @@
 # Testing Strategy
 
 Why the suites are shaped the way they are. What each test covers is in the test files; the
-commands are in `CLAUDE.md`. The vocabulary (levels, tiers T0–T4, archetypes) comes from
+commands are in `AGENTS.md`. The vocabulary (levels, tiers T0–T4, archetypes) comes from
 [zudo-test-wisdom](https://github.com/Takazudo/zudo-test-wisdom).
 
 ## Root package — npm library / CLI

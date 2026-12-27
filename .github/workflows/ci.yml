@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 # PR runs are superseded freely. Push runs on main are never cancelled: every
 # main commit needs its own CI verdict, because publish.yml/release.yml admit a
@@ -41,6 +41,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify local agent workflows
+        run: |
+          node scripts/agent-workflows/check.mjs
+          node --test scripts/agent-workflows/contract.test.mjs
 
       # No separate build step: the root "pretest" script already runs
       # `pnpm run build` before the test suite (and check-pack.sh below builds

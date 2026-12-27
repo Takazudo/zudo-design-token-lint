@@ -1,9 +1,9 @@
 ---
 name: make-release
-description: Alias of the l-make-release skill, kept for existing prompts that call $make-release. Prefer l-make-release for releasing @takazudo/zudo-design-token-lint.
+description: Explicitly ship one reviewed round under RELEASING.md. Stable by default or next by request.
 ---
 
 # make-release
 
-Read and follow [`l-make-release`](../l-make-release/SKILL.md) with the same arguments. This alias
-has no rules of its own.
+Read and follow `../l-release/SKILL.md` (repository root `.agents/skills/l-release/SKILL.md`).
+Stop if missing. Forward all arguments unchanged, including flags, order and quoting.

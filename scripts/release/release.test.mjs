@@ -1450,6 +1450,20 @@ describe('plan in a real repository', () => {
     return { dir, git, commit, bump, plan };
   }
 
+  it('admits only a clean merge of main with the exact frozen develop ancestor', () => {
+    const { git, commit, plan } = repo();
+    git('switch', '-c', 'develop');
+    commit('src/b.ts', 'b', 'feat: b');
+    const frozen = git('rev-parse', 'HEAD');
+    commit('src/c.ts', 'c', 'feat: c');
+    git('push', 'origin', 'develop');
+    git('switch', 'main');
+    git('merge', '--no-ff', frozen, '-m', 'Merge frozen round');
+    expect(plan('--develop', frozen).code).toBe(0);
+    expect(plan('--develop', git('rev-parse', 'develop')).code).not.toBe(0);
+    expect(plan().code).not.toBe(0);
+  });
+
   it('proceeds by default (exit 0) and waits with --confirm (exit 3)', () => {
     const { plan } = repo();
     const auto = plan();
@@ -1493,6 +1507,30 @@ describe('plan in a real repository', () => {
     const superseded = plan('--supersede');
     expect(superseded).toMatchObject({ code: 0 });
     expect(superseded.out).toMatch(/2\.1\.1 → 2\.1\.2/);
+  });
+
+  it('requires a separate supersede decision for a verified untagged main bump and frozen round', () => {
+    const { git, bump, commit, plan } = repo();
+    bump('2.1.1');
+    git('push', 'origin', 'main');
+    git('switch', '-c', 'develop');
+    commit('src/b.ts', 'b', 'fix: b');
+    git('push', 'origin', 'develop');
+    const D = git('rev-parse', 'HEAD');
+    git('switch', 'main');
+    git('merge', '--no-ff', D, '-m', 'Merge round');
+    const args = ['--develop', D];
+    expect(plan(...args).out).toContain('decision=hold');
+    expect(plan(...args, '--supersede').out).toContain('decision=proceed');
+    expect(plan(...args, '--supersede', '--confirm').out).toContain('decision=confirm');
+    expect(plan(...args, '--supersede', '--arg', 'major').out).toContain('decision=proceed');
+    git('switch', 'develop');
+    bump('2.1.2');
+    git('push', 'origin', 'develop');
+    const changed = git('rev-parse', 'HEAD');
+    git('switch', '-c', 'round', 'origin/main');
+    git('merge', '--no-ff', changed, '-m', 'Merge changed version');
+    expect(plan('--develop', changed, '--supersede').code).not.toBe(0);
   });
 
   it('refuses unmerged work, but resumes a bump that is not on main yet', () => {
@@ -1561,23 +1599,28 @@ describe('release entry points', () => {
   const claude = '.claude/skills/l-make-release/SKILL.md';
   const codex = '.agents/skills/l-make-release/SKILL.md';
 
-  it('Codex l-make-release is the Claude skill itself (symlink, no copy)', () => {
-    expect(realpathSync(at(codex))).toBe(realpathSync(at(claude)));
+  it('legacy registrations route directly to the same canonical skill', () => {
+    for (const path of [codex, claude])
+      expect(read(path)).toContain('.agents/skills/l-release/SKILL.md');
     expect(read(claude)).toMatch(/^name: l-make-release$/m);
   });
 
   it('make-release is only an alias, and every entry point defers to RELEASING.md', () => {
     const alias = read('.agents/skills/make-release/SKILL.md');
     expect(alias).toMatch(/^name: make-release$/m);
-    expect(alias).toContain('../l-make-release/SKILL.md');
+    expect(alias).toContain('../l-release/SKILL.md');
     expect(alias).not.toMatch(/cli\.mjs|release\.yml|publish\.yml/);
-    expect(read(claude)).toContain('RELEASING.md');
+    expect(read('.agents/skills/l-release/SKILL.md')).toContain('RELEASING.md');
   });
 
   it('skill, procedure and CLI help agree on --confirm and the decisions', async () => {
     const f = fakeDeps();
     await main(['help'], f.deps);
-    for (const text of [read(claude), read('RELEASING.md'), f.lines.join('\n')]) {
+    for (const text of [
+      read('.agents/skills/l-release/SKILL.md'),
+      read('RELEASING.md'),
+      f.lines.join('\n'),
+    ]) {
       expect(text).toContain('--confirm');
       for (const d of ['proceed', 'resume', 'confirm', 'hold']) expect(text).toMatch(d);
     }
