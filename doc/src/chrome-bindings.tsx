@@ -3,7 +3,7 @@
 // `chromeBindingsModule: "./src/chrome-bindings.tsx"` in zfb.config.ts, which
 // the routes plugin re-exports through `virtual:zudo-doc-chrome-bindings`.
 //
-// This site binds exactly ONE slot: the `<Playground>` MDX tag used by
+// This site binds one MDX slot: the `<Playground>` MDX tag used by
 // src/content/docs{,-ja}/playground/index.mdx — the design-token-lint live
 // browser demo. Everything else the pre-4.x `pages/lib/_chrome.ts` used to
 // hand-assemble (search widget, nav sources, doc-route entries, frontmatter
@@ -68,5 +68,14 @@ export function PlaygroundIsland({ lang }: { lang?: PlaygroundLang } = {}): Chil
 }
 
 export const chromeBindings = defineChromeBindings({
+  // Keep the native category trees and limit Broaden to the active section.
+  sidebarsConfig: {
+    overview: { items: [], scopeRoot: 'configured' },
+    playground: { items: [], scopeRoot: 'configured' },
+    guide: { items: [], scopeRoot: 'configured' },
+    reference: { items: [], scopeRoot: 'configured' },
+    changelog: { items: [], scopeRoot: 'configured' },
+    claude: { items: [], scopeRoot: 'configured' },
+  },
   mdxExtras: { Playground: PlaygroundIsland },
 });
