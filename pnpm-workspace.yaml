@@ -26,6 +26,9 @@ overrides:
   hono: '>=4.13.16 <5'
 publicHoistPattern:
   - miniflare
+trustPolicyExclude:
+  - '@takazudo/*'
+
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@takazudo/*'
